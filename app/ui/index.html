@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Only this app's own files may load. Pictures and audio come through the app's offcuts:// address. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src offcuts: blob:; media-src offcuts:; connect-src offcuts:">
+<title>Offcuts</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- The part of the window that can be dragged -->
+<div id="strip"></div>
+<!-- Left side: projects, sync status and the color ring. app.js fills in the projects. -->
+<nav id="side" aria-label="Projects">
+  <div id="word">offcuts</div>
+  <div id="shelf"></div>
+  <div id="foot">
+    <button id="updateReady" hidden></button>
+    <button id="status" role="status" hidden></button>
+    <button id="ring" popovertarget="colors"><i></i><span id="ringName"></span></button>
+  </div>
+</nav>
+<!-- Main area: search and menu buttons, then the track list, which app.js fills in -->
+<main>
+  <div id="tools">
+    <button id="back">Projects</button>
+    <input id="search" type="search" placeholder="Search tracks and projects" aria-label="Search tracks and projects" spellcheck="false">
+    <button id="find" class="icon" aria-label="Search"><svg viewBox="0 0 20 20"><circle cx="8.7" cy="8.7" r="5.5"/><path d="M13 13l4.3 4.3"/></svg></button>
+    <button id="more" class="icon" aria-label="Menu" popovertarget="menu"><svg viewBox="0 0 20 20"><path class="dots" d="M4 10h.01M10 10h.01M16 10h.01"/></svg></button>
+  </div>
+  <section id="list" aria-label="Tracks"></section>
+</main>
+<!-- Color menu. theme.js adds the buttons. -->
+<div id="colors" popover="auto"><div id="swatches" role="group" aria-label="Outline color"></div><label id="ownRow">Your own color <input id="own" type="color"></label></div>
+<!-- Three-dot menu. Items with data-do are handled in app.js. -->
+<div id="menu" popover="auto">
+  <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>
+  <label>Output <select id="output"></select></label>
+  <p id="outNote" role="status" hidden></p>
+  <button id="shuffle" aria-pressed="false"></button>
+  <button id="repeat"></button>
+  <hr>
+  <button id="analyzeTop">Analyze this song</button>
+  <button id="visualsTop">Visuals</button>
+  <button id="sync">Sync</button>
+  <button data-do="discord">Discord status</button>
+  <hr>
+  <button data-do="folder">Open library folder</button>
+  <button data-do="move">Change library folder</button>
+  <button data-do="signout">Sign out</button>
+  <button id="updateCheck" hidden>Check for updates</button>
+  <p id="root"></p>
+  <p id="version"></p>
+</div>
+<!-- Right-click menu and queue panel, filled in by queue.js -->
+<div id="ctx" popover="auto" role="menu"></div>
+<section id="queue" popover="manual" aria-label="Queue"><button id="queueClose" class="quiet">Close</button><div></div></section>
+<div id="toast" role="status" hidden></div>
+<!-- Visualizers: one canvas for 2D scenes, one for graphics card scenes, and the toolbar -->
+<div id="stage" hidden>
+  <canvas id="flat" aria-hidden="true"></canvas><canvas id="deep" aria-hidden="true" hidden></canvas>
+  <!-- Report and Compare, filled in by analyze.js -->
+  <section id="study" aria-label="Analysis" hidden></section>
+  <div id="vizBar">
+    <!-- The same menu as on the main page, in the same corner -->
+    <button id="moreViz" class="icon" aria-label="Menu" popovertarget="menu"><svg viewBox="0 0 20 20"><path class="dots" d="M4 10h.01M10 10h.01M16 10h.01"/></svg></button>
+    <div id="groups"><button id="toStudy" class="quiet">Analyze</button><button id="toShow" class="quiet">Visuals</button></div>
+    <div id="scenes" role="group" aria-label="View"></div>
+    <div id="vizTools">
+      <label>Source <select id="source"></select></label>
+      <label class="showOnly">Colour <select id="colour"></select></label>
+      <button id="auto" class="quiet showOnly"></button>
+      <button id="full" class="quiet">Full screen</button>
+      <button id="vizClose" class="quiet">Close</button>
+      <span id="vizNote" role="status"></span>
+    </div>
+  </div>
+</div>
+<!-- Player bar. Hidden until something is played. -->
+<footer id="deck" hidden>
+  <div id="now"><img id="nowArt" alt="" hidden><div id="nowTitle"></div><div id="nowSub"></div></div>
+  <button id="queueBtn" class="icon" aria-label="Queue" aria-expanded="false" title="Queue"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h8M3 15h8"/><path class="solid" d="M13.5 9.2v7.2l5.2-3.6z"/></svg></button>
+  <div id="controls">
+    <button id="prev" class="icon" aria-label="Previous track"><svg viewBox="0 0 20 20"><path class="solid" d="M4 4h1.6v12H4zM16 4.4v11.2L7.4 10z"/></svg></button>
+    <button id="play" aria-label="Play"><svg viewBox="0 0 20 20"><path class="solid" id="playIcon" d="M5.5 3l11 7-11 7z"/></svg></button>
+    <button id="next" class="icon" aria-label="Next track"><svg viewBox="0 0 20 20"><path class="solid" d="M14.4 4H16v12h-1.6zM4 4.4v11.2L12.6 10z"/></svg></button>
+  </div>
+  <canvas id="scrub" role="slider" tabindex="0" aria-label="Position in track" aria-valuemin="0"></canvas>
+  <div id="time"><span id="cur">0:00</span> of <span id="dur">0:00</span><button id="visuals">Visuals</button></div>
+</footer>
+<!-- Discord settings -->
+<dialog id="discord" aria-labelledby="dTitle">
+  <form method="dialog">
+    <h2 id="dTitle">Discord status</h2>
+    <ol>
+      <li>Open the <button type="button" id="dPortal">Discord developer page</button>, create an application and name it Offcuts.</li>
+      <li>Copy its Application ID and paste it here.</li>
+    </ol>
+    <label for="dId">Application ID</label>
+    <input id="dId" inputmode="numeric" autocomplete="off" spellcheck="false">
+    <fieldset>
+      <legend>What people see</legend>
+      <label><input type="radio" name="dMode" value="song"> Listening to the song name, with the artist</label>
+      <label><input type="radio" name="dMode" value="app"> Listening to Offcuts, with titles hidden</label>
+      <label><input type="radio" name="dMode" value="off"> Nothing</label>
+    </fieldset>
+    <p id="dState" role="status"></p>
+    <div class="ends"><button type="button" id="dClose" class="quiet">Close</button><button type="submit" class="go">Save</button></div>
+  </form>
+</dialog>
+<!-- The player itself. It has no controls of its own. -->
+<audio id="audio" preload="auto" crossorigin="anonymous"></audio>
+<!-- The order matters: colors first, then the player, then the parts that build on it -->
+<script src="theme.js"></script>
+<script src="app.js"></script>
+<script src="analyze.js"></script>
+<script src="viz.js"></script>
+<script src="status.js"></script>
+<script src="output.js"></script>
+<script src="queue.js"></script>
+<script src="updates.js"></script>
+</body>
+</html>
