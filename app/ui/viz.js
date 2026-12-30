@@ -483,7 +483,7 @@ function frame(t) {
 }
 // Show the controls and cursor, then hide them after 2.6 seconds without movement.
 // While the three-dot menu is open they stay put.
-function stir() { document.body.classList.remove('still'); clearTimeout(wake); wake = setTimeout(() => { if (open && $('menu').matches(':popover-open')) return stir(); if (open && !studying(scene) && !$('vizBar').matches(':focus-within:has(:focus-visible)')) document.body.classList.add('still'); }, 2600); }
+function stir() { document.body.classList.remove('still'); clearTimeout(wake); wake = setTimeout(() => { if (open && ($('menu').matches(':popover-open') || window.notesView?.writing || window.notesView?.isOpen)) return stir(); if (open && !studying(scene) && !$('vizBar').matches(':focus-within:has(:focus-visible)')) document.body.classList.add('still'); }, 2600); }
 // Open the visuals.
 function show() {
   if (open) return; open = true; plug(source); listSources(); stage.hidden = false; document.body.classList.add('viz'); size(); pick(scene); autoAt = A.t; last = performance.now(); raf = requestAnimationFrame(frame); stir();
@@ -513,7 +513,7 @@ addEventListener('resize', () => open && size()); addEventListener('pointermove'
 deep.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; }); deep.addEventListener('webglcontextrestored', () => { try { build(); } catch {} });
 // What the rest of the player can use. _debug is only for testing.
 window.viz = {
-  setVolume, setSink, track, pick, go, close: hide, get open() { return open; },
+  setVolume, setSink, track, pick, go, close: hide, wake: stir, get open() { return open; },
   key(e) { // Returns true when the key was used here.
     if (e.ctrlKey || e.altKey || e.metaKey) return false; const k = e.key.toLowerCase();
     if (k === 'v') { open ? hide() : show(); return true; } if (!open) return false;

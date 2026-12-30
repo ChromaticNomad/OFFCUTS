@@ -24,10 +24,10 @@ function move(x, to) {
 function jump(x) { const i = queue.indexOf(x); if (i < 0) return; if (i === pos) return toggle(); if (x.added && i > pos) { queue.splice(i, 1); queue.splice(pos + 1, 0, x); pos++; } else pos = i; load(); }
 
 /* ---------- Right-click menu ---------- */
-// Items are [label, action]. An empty item draws a line, and an item without an action is grayed out.
+// Items are [label, action, time]. Only notes have a time, and { head } is a small heading. An empty item draws a line, and an item without an action is grayed out.
 function open(e, items) {
   e.preventDefault(); e.stopPropagation(); back = document.activeElement; items = items.filter(Boolean);
-  menuBox.replaceChildren(...items.map(i => i.length ? el('button', { role: 'menuitem', textContent: i[0], disabled: !i[1], onclick: () => { menuBox.hidePopover(); i[1](); } }) : el('hr')));
+  menuBox.replaceChildren(...items.map(i => i.head ? el('p', { className: 'label', textContent: i.head }) : i.length ? el('button', { role: 'menuitem', title: i[2] ? i[0] : '', disabled: !i[1], onclick: () => { menuBox.hidePopover(); i[1](); } }, i[2] ? el('i', { textContent: i[2] + ' ' }) : null, i[0]) : el('hr')));
   if (!menuBox.matches(':popover-open')) menuBox.showPopover();
   // Opened from the keyboard there is no pointer position, so use the item itself. Always stay inside the window.
   const r = e.target.getBoundingClientRect(), keys = !e.clientX && !e.clientY, x = keys ? r.left + 24 : e.clientX, y = keys ? r.top + 24 : e.clientY, w = menuBox.offsetWidth, h = menuBox.offsetHeight;
@@ -53,7 +53,7 @@ function song({ p, t }, { rows, i, x } = {}) {
       : [['Play next', ok && (() => add([me], true))], ['Add to queue', ok && (() => add([me]))]]), [],
     view !== p.slug || query || x || !rows ? ['Go to project', () => goProject(p)] : null, artist ? [`More by ${artist.length > 28 ? artist.slice(0, 27) + '…' : artist}`, () => goArtist(artist)] : null,
     [on ? 'Analyze' : 'Play and analyze', ok && (() => { if (!on) play(); $('analyzeTop').onclick(); })], ['Copy title and artist', () => copyText([t.title, artist].filter(Boolean).join(', '))],
-    t.saved ? ['Show file', () => api.reveal(p.slug, t.id)] : null];
+    t.saved ? ['Show file', () => api.reveal(p.slug, t.id)] : null, ...notesView.menu(me, play)];
 }
 // The menu for a whole project.
 function project(p) {
@@ -85,7 +85,7 @@ function draw() {
     now && !coming.length ? el('p', { textContent: repeat === 'all' ? 'The list starts again after this song.' : 'Nothing is lined up after this song. Right-click a song to add it.' }) : null].filter(Boolean)); box.scrollTop = top;
 }
 // The panel stays open while the user browses, so songs can be added and seen arriving.
-function show(on) { if (on === panel.matches(':popover-open')) return; on ? panel.showPopover() : panel.hidePopover(); opener.setAttribute('aria-expanded', on); if (on) { place(); draw(); panel.querySelector('div').scrollTop = 0; } }
+function show(on) { if (on === panel.matches(':popover-open')) return; if (on && window.notesView?.isOpen) notesView.hide(); on ? panel.showPopover() : panel.hidePopover(); opener.setAttribute('aria-expanded', on); if (on) { place(); draw(); panel.querySelector('div').scrollTop = 0; } }
 function place() { const r = opener.getBoundingClientRect(), w = panel.offsetWidth; panel.style.left = Math.max(8, Math.min(r.left - 12, innerWidth - w - 8)) + 'px'; panel.style.bottom = innerHeight - $('deck').getBoundingClientRect().top + 8 + 'px'; }
 opener.onclick = () => show(!panel.matches(':popover-open')); $('queueClose').onclick = () => { show(false); opener.focus(); }; addEventListener('resize', () => panel.matches(':popover-open') && place());
 window.queueView = { toast, draw, add, open, song, project, get isOpen() { return panel.matches(':popover-open'); }, hide() { show(false); opener.focus({ focusVisible: false }); } };

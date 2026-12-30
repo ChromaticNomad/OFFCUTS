@@ -8,6 +8,7 @@ const { Readable } = require('stream');
 const { Library } = require('./sync');
 const { Presence, activity } = require('./discord');
 const update = require('./update');
+const { Notes } = require('./notes');
 
 // The override exists only so the app can be tested against a stand-in server.
 // TEST is only ever set in a development copy. Installed copies always use the real site.
@@ -142,7 +143,7 @@ function view() {
     projects: lib.data.projects.map(p => ({
       slug: p.slug, title: p.title, artist: p.artist, folder: p.folder, color: p.color, gone: !!p.gone, cover: p.cover ? p.artId : null,
       tracks: p.tracks.map(t => ({ id: t.id, title: t.title, artist: t.artist, version: t.version, versions: t.versions, duration: t.duration, bpm: t.bpm, key: t.key, wave: t.wave,
-        saved: !!t.file, canDownload: t.canDownload, error: t.error || '', gone: !!t.gone, added: t.added, rev: t.savedAt || 0 })),
+        saved: !!t.file, canDownload: t.canDownload, error: t.error || '', gone: !!t.gone, added: t.added, rev: t.savedAt || 0, ver: String((t.file ? t.audioId : t.mix) || '') })),
     })),
   };
 }
@@ -225,6 +226,10 @@ app.whenReady().then(() => {
     settings.root = r.filePaths[0]; saveSettings(); send('library', view()); startSync();
     return {};
   });
+  // Notes: all of them once at the start, then one song at a time when something changes.
+  const notes = new Notes(path.join(app.getPath('userData'), 'notes.json'), log);
+  handle('notes', () => ({ ...notes.all }));
+  handle('saveNotes', (song, list) => notes.set(song, list));
   // Updates: look now, restart into a downloaded one, or open the page with the installer.
   const look = () => update.check((u, o) => net.fetch(u, o));
   update.use(log, () => send('update', update.info()));

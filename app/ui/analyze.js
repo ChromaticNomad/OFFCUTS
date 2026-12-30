@@ -1,5 +1,5 @@
 /* Analyze: views for checking and comparing songs.
-   Report and Compare measure whole songs, and only when asked. Loudness, Spectrum, Width and Notes follow the sound live.
+   Report and Compare measure whole songs, and only when asked. Loudness, Spectrum, Width and Pitches follow the sound live.
    viz.js opens and closes them, and lends them its canvas and the sound. */
 window.analysis = (() => {
 const panel = $('study');
@@ -198,7 +198,7 @@ function width(g, W, H, A, on) {
 }
 // The notes of a listed key such as F#m, as numbers from 0 (C) to 11 (B).
 function scaleOf(key) { const m = /^([A-G])([#♯b♭]?)(m?)$/.exec(key || ''); if (!m) return null; const root = ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (/[#♯]/.test(m[2]) ? 1 : m[2] ? 11 : 0)) % 12; return (m[3] ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map(v => (v + root) % 12); }
-// Notes: which pitches have been sounding over the last few seconds, against the key listed in [untitled].
+// Pitches: which musical notes have been sounding over the last few seconds, against the key listed in [untitled].
 function notes(g, W, H, A, on, own) {
   const b = box(W, H), c = colors(), key = own && now ? now.t.key : '', scale = scaleOf(key); if (on) { read(); const k = 1 - Math.exp(-A.dt / 2.5); for (let i = 0; i < 60; i++) { const f = 440 * 2 ** ((i + 36 - 69) / 12), at = Math.sqrt(strongest(S.m, f * .985, f * 1.015)), lowSide = Math.sqrt(strongest(S.m, f * .955, f * .968)), hiSide = Math.sqrt(strongest(S.m, f * 1.033, f * 1.047)); K12[i] += (Math.max(0, at - (lowSide + hiSide) / 2) - K12[i]) * k; } }
   const sum = Array(12).fill(0); K12.forEach((v, i) => { sum[i % 12] += v; }); const top = Math.max(1e-4, ...sum), all = sum.reduce((x, y) => x + y, 0), w = b.w / 12, keysH = Math.min(90, b.h * .2), h = b.h - keysH - 122, y0 = b.y + 66;
@@ -211,7 +211,7 @@ const page = f => { f.page = true; return f; };
 return {
   attach, reset, measureNow: analyzeNow, setScope(s) { scope = s; store.set('scope', s); fail = ''; },
   // Which views there are. page marks the ones made of text instead of drawing.
-  views: { report: ['Report', page(() => drawLine())], compare: ['Compare', page(() => {})], loudness: ['Loudness', loudness], spectrum: ['Spectrum', spectrum], width: ['Width', width], notes: ['Notes', notes] },
+  views: { report: ['Report', page(() => drawLine())], compare: ['Compare', page(() => {})], loudness: ['Loudness', loudness], spectrum: ['Spectrum', spectrum], width: ['Width', width], notes: ['Pitches', notes] },
   show(name) { view2 = name; const text = name === 'report' || name === 'compare'; panel.hidden = !text; if (text) { panel.scrollTop = 0; render(); } }, changed() { fail = ''; render(); }, _debug: { L, Wd, sum: () => K12, findings, resultOf, F },
 };
 })();

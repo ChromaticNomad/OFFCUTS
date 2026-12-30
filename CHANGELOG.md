@@ -1,0 +1,52 @@
+# Changes
+
+## 2.9.0
+- Notes on songs: press N to write one at the current moment. Dots mark them on the waveform.
+- A song's notes show in its right-click menu. Click one to play from there.
+- A list of every note on a song, with Copy notes.
+- The Analyze view called Notes is now Pitches.
+
+## 2.8.0
+- Offcuts updates itself, and goes back a version if an update won't open.
+
+## 2.7.2
+- The three-dot menu is also on the visuals and analyze pages.
+
+## 2.7.1
+- Fixed: opening the three-dot menu could stop the song.
+
+## 2.7.0
+- Right-click menus for songs, projects and the playing title.
+- A queue panel, with Play next, Add to queue and drag to reorder.
+
+## 2.6.0
+- Analyze: Report, Compare, Loudness, Spectrum, Width and Notes.
+- Removed the TD visualizer.
+
+## 2.5.0
+- TD visualizer.
+
+## 2.4.1
+- Comments throughout the code.
+
+## 2.4.0
+- Choose which speakers or headphones Offcuts plays through.
+- Fixed: Match missed built-in covers and dark covers, and could pick a color from the edge of a cover.
+
+## 2.3.0
+- Particles rests as a slow swirl when nothing plays.
+
+## 2.2.0
+- A new Particles visualizer.
+
+## 2.1.1
+- Match keeps the background near black.
+
+## 2.1.0
+- Match: the outline color follows the album cover.
+
+## 2.0.0
+- A new, simpler look with nine outline colors and custom ones.
+
+## 1.x
+- First versions: library sync and player, visualizers, a choice of audio source for them, and Discord status.

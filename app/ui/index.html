@@ -55,6 +55,9 @@
 <!-- Right-click menu and queue panel, filled in by queue.js -->
 <div id="ctx" popover="auto" role="menu"></div>
 <section id="queue" popover="manual" aria-label="Queue"><button id="queueClose" class="quiet">Close</button><div></div></section>
+<!-- Notes: the box for writing one, and the list for one song. Filled in by ui/notes.js. -->
+<form id="noteBox" popover="manual"><b id="noteWhen"></b><input id="noteText" maxlength="500" placeholder="Type a note, then press Enter" aria-label="Note" autocomplete="off"><button class="quiet">Save</button><button type="button" id="noteCancel" class="drop" aria-label="Cancel">×</button></form>
+<section id="notes" popover="manual" aria-label="Notes"><button id="notesClose" class="quiet">Close</button><div></div></section>
 <div id="toast" role="status" hidden></div>
 <!-- Visualizers: one canvas for 2D scenes, one for graphics card scenes, and the toolbar -->
 <div id="stage" hidden>
@@ -85,7 +88,7 @@
     <button id="play" aria-label="Play"><svg viewBox="0 0 20 20"><path class="solid" id="playIcon" d="M5.5 3l11 7-11 7z"/></svg></button>
     <button id="next" class="icon" aria-label="Next track"><svg viewBox="0 0 20 20"><path class="solid" d="M14.4 4H16v12h-1.6zM4 4.4v11.2L12.6 10z"/></svg></button>
   </div>
-  <canvas id="scrub" role="slider" tabindex="0" aria-label="Position in track" aria-valuemin="0"></canvas>
+  <div id="wave"><canvas id="scrub" role="slider" tabindex="0" aria-label="Position in track" aria-valuemin="0"></canvas><div id="noteMarks"></div></div>
   <div id="time"><span id="cur">0:00</span> of <span id="dur">0:00</span><button id="visuals">Visuals</button></div>
 </footer>
 <!-- Discord settings -->
@@ -118,6 +121,7 @@
 <script src="status.js"></script>
 <script src="output.js"></script>
 <script src="queue.js"></script>
+<script src="notes.js"></script>
 <script src="updates.js"></script>
 </body>
 </html>

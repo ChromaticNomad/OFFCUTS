@@ -172,7 +172,7 @@ function playFrom(rows, target, name) {
 // Load the track at the current place in the queue.
 async function load(autoplay = true) {
   const { p, t } = queue[pos], token = ++playToken;
-  now = { id: id(p, t), p, t }; triedStream = !t.saved; if (!queue[pos].added) anchor = now.id; window.queueView?.draw();
+  now = { id: id(p, t), p, t }; triedStream = !t.saved; if (!queue[pos].added) anchor = now.id; window.queueView?.draw(); window.notesView?.refresh();
   $('deck').hidden = false; $('nowTitle').textContent = t.title; $('nowSub').textContent = t.artist || p.artist || p.title;
   
   document.querySelectorAll('.row').forEach(r => r.classList.toggle('on', r.dataset.id === now.id));
@@ -279,14 +279,16 @@ $('menu').onclick = async e => {
   if (a === 'move') { const r = await api.chooseFolder(); if (r?.error) { $('status').textContent = r.error; $('status').hidden = false; } }
 };
 // Keyboard: Space plays or pauses, the arrows seek, Ctrl with an arrow changes track, Ctrl+F or / searches,
-// and Escape leaves the search. The visualizers handle their own keys first.
+// N adds a note, and Escape leaves the search. The visualizers handle their own keys first.
 document.onkeydown = e => {
   if ($('discord').open) return;
   const typing = e.target === $('search');
+  if (e.key === 'Escape' && window.notesView?.isOpen && !document.querySelector('[popover=auto]:popover-open')) { e.preventDefault(); notesView.hide(); return; }
   if (e.key === 'Escape' && window.queueView?.isOpen && !document.querySelector('[popover=auto]:popover-open')) { e.preventDefault(); queueView.hide(); return; }
   if (e.target.closest('[popover]') || (e.key === 'Escape' && document.querySelector('[popover=auto]:popover-open'))) return; // The browser closes an open menu itself.
   if ((e.ctrlKey && e.key === 'f') || (e.key === '/' && !typing)) { e.preventDefault(); $('search').select(); return; }
   if (typing) { if (e.key === 'Escape') { query = e.target.value = ''; e.target.blur(); render(); } return; }
+  if (e.key.toLowerCase() === 'n' && now && e.target.tagName !== 'SELECT' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); notesView.write(now); return; }
   if (window.viz?.key(e)) { e.preventDefault(); return; }
   if (e.key === ' ' && now) { e.preventDefault(); toggle(); }
   if (e.target === $('vol') || !now) return;
@@ -304,7 +306,7 @@ function setLib(v) {
   // Point the queue at fresh track objects so newly saved files are used.
   const map = new Map(lib.projects.flatMap(p => p.tracks.map(t => [id(p, t), { p, t }])));
   const fresh = x => { const y = map.get(id(x.p, x.t)); return y ? { ...y, added: x.added } : x; }; queue = queue.map(fresh); base = base.map(fresh); window.queueView?.draw();
-  render();
+  render(); window.notesView?.refresh();
 }
 api.onLibrary(setLib);
 // A new sync state only needs the status line, unless the empty screen has to change its message.

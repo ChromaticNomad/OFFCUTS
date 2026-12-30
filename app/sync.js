@@ -297,7 +297,7 @@ class Library {
         canDownload: rt.can_download_track === true, src: rt.audio_url, fallback: rt.audio_fallback_url || '', gone: false,
       });
       // ver changes whenever someone uploads a new version of the track.
-      const ver = rt.track_audio_id || rt.audio_url;
+      const ver = rt.track_audio_id || rt.audio_url; t.mix = rt.track_audio_id || '';
       const ext = audioExt(rt);
       // Download only if the artist allows it, and only if the version is new or the file is missing.
       // needsPlay: also fetch the site's MP3 when the player cannot open the original.

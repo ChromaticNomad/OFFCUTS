@@ -1,0 +1,79 @@
+# What Offcuts does
+
+The pictures show made-up test songs.
+
+## Library
+
+![The library, with one project open](images/library.png)
+
+Offcuts reads your [untitled] library and saves the songs whose artists allow downloads. Other songs play straight from [untitled] and are never saved. Each row shows the waveform, BPM and key. The library syncs when the app opens and every 15 minutes after that.
+
+Drag a saved song out of the list to drop the file into your DAW.
+
+## Notes
+
+Press **N** while a song plays to write a note at that moment.
+
+![Writing a note at 0:12](images/notes-add.png)
+
+Dots on the waveform mark your notes. Click one to jump there. The list lets you delete notes, or copy them all to send to an artist.
+
+![All notes on one song](images/notes-list.png)
+
+Notes stay on your computer. If an artist uploads a new version, your old notes are kept and marked "Older version", because the times may have moved.
+
+## Right-click menu
+
+![The right-click menu, with the song's notes at the bottom](images/right-click.png)
+
+Right-click a song, a project or the playing title.
+
+## Queue
+
+![The queue panel](images/queue.png)
+
+Songs you add play before the rest of the list. Drag to reorder, or press × to remove.
+
+## Colors
+
+Pick an outline color with the ring at the bottom left, or choose **Match** to follow the album cover.
+
+| Match | Aqua |
+|---|---|
+| ![Match, following a teal cover](images/match.png) | ![The Aqua preset](images/aqua.png) |
+
+## Three-dot menu
+
+![The three-dot menu](images/menu.png)
+
+Volume, output device, shuffle, repeat, sync, Discord status, library folder and updates.
+
+## Analyze
+
+Nothing is measured until you ask. The advice uses Spotify's published loudness level, and a flag is a question for the artist, not a mistake.
+
+**Report** checks a whole song and says what to look at.
+
+![A song report](images/report.png)
+
+**Compare** puts a project's songs side by side and says which ones stand out.
+
+![Five songs compared](images/compare.png)
+
+**Live views** follow the sound as it plays.
+
+| Loudness | Spectrum |
+|---|---|
+| ![Loudness over the last minute](images/live-loudness.png) | ![Balance from sub to air](images/live-spectrum.png) |
+| **Width** | **Pitches** |
+| ![Stereo width by frequency](images/live-width.png) | ![Notes sounding, against the listed key](images/live-pitches.png) |
+
+## Visuals
+
+![The twelve visualizers](images/visuals.png)
+
+Left to right, top to bottom: Bars, Waveform, Spectrogram, Meters, Stereo, Ring, Particles, Terrain, Tunnel, Galaxy, Melt, Kaleidoscope. They can follow Offcuts, a microphone or audio input, or everything the computer is playing.
+
+## Updates
+
+Offcuts looks for a new version when it opens and every four hours, and installs it when you close the app. If a new version won't open, it goes back to the one before.

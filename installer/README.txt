@@ -11,7 +11,7 @@ Where things are
 - Settings, sign-in and log: %APPDATA%\Offcuts
 
 Keys
-Space play or pause, Left and Right skip 5 seconds, Ctrl+Left and Ctrl+Right change track, Ctrl+F search.
+Space play or pause, Left and Right skip 5 seconds, Ctrl+Left and Ctrl+Right change track, Ctrl+F search, N add a note.
 Color
 Click the ring at the bottom left to change the outline color or pick your own. Match follows the cover of the playing song.
 
@@ -26,7 +26,7 @@ Source picks what the visuals listen to: Offcuts, everything on this computer, o
 Analyze
 Three-dot menu > Analyze this song. Nothing is measured until you ask, and results are kept on this computer.
 Report checks a whole song and says what to look at. Compare puts a project's songs side by side.
-Loudness, Spectrum, Width and Notes follow the sound live, from any Source.
+Loudness, Spectrum, Width and Pitches follow the sound live, from any Source.
 Songs that only stream are measured in memory and not saved.
 
 Discord status
@@ -41,6 +41,11 @@ Drag a saved track out of the list into your DAW.
 
 Uninstall
 Close the app, delete the two Offcuts folders above and the shortcuts. Your music folder is separate.
+
+Notes
+Press N while a song plays to write a note at that moment. Dots on the waveform mark your notes.
+Right-click a song to see its notes, jump to one, or open the list to delete and copy them. Notes stay on this computer.
+Hollow dots were written about an older version of the song, so the time may be off.
 
 Updates
 Offcuts looks for a new version at launch and every four hours, and installs it when you close the app. "Restart to update" does it right away.

@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld('offcuts', {
   chrome: (color, symbol) => ipcRenderer.send('chrome', color, symbol),
   // Updates
   update: call('update'), checkUpdate: call('checkUpdate'), restart: call('restart'), installerPage: call('installerPage'), onUpdate: fn => ipcRenderer.on('update', (_e, v) => fn(v)),
+  // Notes on songs
+  notes: call('notes'), saveNotes: call('saveNotes'),
   // Drag a saved song into another program
   drag: (slug, id) => ipcRenderer.send('drag', slug, id),
   // Updates that main.js sends without being asked
