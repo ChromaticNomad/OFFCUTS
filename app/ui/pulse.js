@@ -150,8 +150,10 @@ const PLU={look:full(`uniform sampler2D Q;uniform float hit;void main(){vec2 d=1
  vec3 c=mix(c1*2.6,c2,smoothstep(0.,.75,x))*x*(.16+1.0*l*l+.75*edge)*(.8+.5*hit)+mix(c2,c3,smoothstep(.15,.95,hot))*hot*(.40+1.3*l);o=vec4(fin(c),1);}`)};
 class Plume{constructor(w,h){this.f=new Fluid(w,h)}
  drop(){this.f.drop()}
- step(dt){const f=this.f,n=33;for(let i=0;i<n;i++){const m=Math.abs(i-16),b=2+m*3.6,k=b|0,fr=b-k,h=S.hit[k]*(1-fr)+S.hit[Math.min(63,k+1)]*fr,L=S.band[k]*(1-fr)+S.band[Math.min(63,k+1)]*fr,x=.5+(i-16)/16*.43,low=1-m/16;f.P.set([x,.045,.013+.020*low,0],i*4);const F=dt*(h*(150+150*low)+L*4);f.V.set([F*.10*Math.sin(S.t*1.3+i*2.1),F,0,0],i*4);f.Q.set([dt*(h*13+L*.8)+dt*(1-S.loud)*1.6*(m<4),dt*h*42,0,0],i*4)}
-  f.step(dt,n,{drag:2.3,fade:.95,cool:.13,eps:15,lift:.5})}
+ step(dt){const f=this.f,n=33;for(let i=0;i<n;i++){const m=Math.abs(i-16),b=2+m*3.6,k=b|0,fr=b-k,h=S.hit[k]*(1-fr)+S.hit[Math.min(63,k+1)]*fr,L=S.band[k]*(1-fr)+S.band[Math.min(63,k+1)]*fr,x=.5+(i-16)/16*.46,low=1-m/16;f.P.set([x,.045,.017+.030*low,0],i*4);
+   // Hits throw the smoke up, held notes keep feeding it, and each jet leans outward so the cloud opens toward the sides.
+   const F=dt*(h*(215+230*low)+L*(7+7*low));f.V.set([F*((i-16)/16*.30+.16*Math.sin(S.t*1.3+i*2.1)),F,0,0],i*4);f.Q.set([dt*(h*14+L*1.1)+dt*(1-S.loud)*1.6*(m<4),dt*h*40,0,0],i*4)}
+  f.step(dt,n,{drag:1.85,fade:.60,cool:.13,eps:17,lift:.8})}
  draw(){pass(PLU.look,null,{Q:this.f.q.a,hit:Math.min(1,S.kick+S.snap)})}}
 /* ---------- Dust ----------
    Every speck has a place and a speed, kept on the graphics card. Each frame the song adds forces, and the specks move by themselves. */

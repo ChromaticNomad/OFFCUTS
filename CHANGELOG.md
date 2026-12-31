@@ -1,5 +1,8 @@
 # Changes
 
+## 2.12.1
+- Plume expands far more: hits throw the smoke to the top and sides of the window at normal sensitivity.
+
 ## 2.12.0
 - Four new visualizers made of dust: Shatter, Orbit, Strand and Magnet. Every speck has its own weight and speed, and the song pushes it.
 - Right-click sensitivity works on them too.

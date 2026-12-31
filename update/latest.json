@@ -1,7 +1,7 @@
 {
-  "version": "2.12.0",
+  "version": "2.12.1",
   "electron": "45.8.2",
-  "sha256": "f56787be53e470c15cb796e65eea899fea1a3f5f14e08145feb6508ebef4bc04",
-  "size": 196123,
-  "notes": "Four new dust visualizers, Stereo moved to Analyze, and a toggle that hides deleted songs."
+  "sha256": "f7c91294c159990b99d9ceccbfb77145bbf3f0d10863039976b4ef32b9faa339",
+  "size": 196209,
+  "notes": "Plume smoke expands far more."
 }
