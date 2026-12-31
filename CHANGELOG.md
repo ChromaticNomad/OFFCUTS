@@ -1,5 +1,8 @@
 # Changes
 
+## 2.14.2
+- Customize layout now says that a visualizer behind the library keeps using memory and the graphics card while it is on, even when the music is paused.
+
 ## 2.14.1
 - A visualizer behind the library keeps its idle motion when the music is paused, and before the first song. It used to disappear.
 - Covers fills the whole window. The sidebar is gone: its pages, the color ring and the sync status are in a slim bar at the top.

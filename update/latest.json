@@ -1,7 +1,7 @@
 {
-  "version": "2.14.1",
+  "version": "2.14.2",
   "electron": "45.8.2",
-  "sha256": "11b1e3107f14b8df40bb5a1b123eea86bfe164c67b20bc93a87f11fda1d5d515",
-  "size": 317068,
-  "notes": "Covers fills the whole window, and visualizers behind your library idle when the music is paused."
+  "sha256": "4fc7d96b3914352be97289965ee964e89e6eb0bf64dd69075ec0532fff84d8fb",
+  "size": 317123,
+  "notes": "Customize layout now says what a visualizer behind your library keeps using."
 }
