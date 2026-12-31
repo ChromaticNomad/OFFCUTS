@@ -507,7 +507,8 @@ const cycle = (d, byHand) => { const k = Object.keys(SCENES).filter(x => studyin
 // One frame: measure the sound, change scene if auto-change is due, then draw.
 function frame(t) {
   if (!open) return; raf = requestAnimationFrame(frame);
-  const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; listen(dt);
+  // The first frame after opening can carry a time from just before it. Time must never run backwards here, so use a normal step.
+  const gone = (t - last) / 1000, dt = gone > 0 ? Math.min(.05, gone) : .016; last = t; listen(dt);
   // Wait up to four extra seconds for a kick, so the change lands on the beat.
   if (auto && !studying(scene) && A.t - autoAt > 30 && (A.hitK || A.t - autoAt > 34)) { autoAt = A.t; cycle(1, false); }
   if (SCENES[scene][2] && !gl) return;

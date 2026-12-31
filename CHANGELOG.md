@@ -1,5 +1,8 @@
 # Changes
 
+## 2.10.1
+- Fixed: Silk, Halo and Tide could turn black after closing and reopening the visuals.
+
 ## 2.10.0
 - Three new visualizers: Silk, Halo and Tide.
 - The list of visualizers is split into pages. An arrow loads the next page and flips to go back.

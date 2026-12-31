@@ -46,8 +46,10 @@ o=vec4(done(c,q),1.);}`,
 const LONG = 256, trail = new Float32Array(LONG * 4), now = { low: 0, mid: 0, high: 0, kick: 0, flow: 0 }, usual = [.25, .25, .25]; let push = 0, speed = 0, before = 0, carry = 0;
 // Take in one frame of sound. bands: the 96 levels from viz.js. Everything eases in and out, so nothing jumps.
 function hear(bands, dt) {
+  // These values build on themselves, so one broken number would stay forever and leave the screen black. Start fresh instead.
+  if (!(dt > 0)) dt = .016; if (![push, speed, before, carry, ...usual, ...Object.values(now)].every(Number.isFinite)) { push = speed = before = carry = 0; usual.fill(.25); trail.fill(0); for (const k in now) now[k] = 0; }
   const parts = [[2, 26], [26, 62], [62, 94]].map(([a, b], i) => {
-    let s = 0; for (let k = a; k < b; k++) s += bands[k] ** .588; s /= b - a;
+    let s = 0; for (let k = a; k < b; k++) s += Math.max(0, bands[k] || 0) ** .588; s /= b - a;
     usual[i] += (Math.max(.12, s) - usual[i]) * (1 - Math.exp(-dt * .4)); return Math.min(1.3, s / usual[i] * .5); });
   const ease = (k, v, up, down) => { now[k] += (v - now[k]) * (1 - Math.exp(-dt * (v > now[k] ? up : down))); }, rise = Math.max(0, parts[0] - before); before = parts[0];
   ease('low', parts[0], 12, 3); ease('mid', parts[1], 10, 3); ease('high', parts[2], 16, 5); ease('kick', Math.min(1, rise * 4), 40, 4.5);

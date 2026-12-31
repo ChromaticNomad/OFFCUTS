@@ -1,7 +1,7 @@
 {
-  "version": "2.10.0",
+  "version": "2.10.1",
   "electron": "45.8.2",
-  "sha256": "3f4a96ecfdee737967c854a2ade619212a70ef01a5f512c532b6df83e8dafe03",
-  "size": 172697,
-  "notes": "Three new visualizers: Silk, Halo and Tide. The arrow after the list shows more."
+  "sha256": "5360d0b0fe30dac92fc0cc53789a4f6d1f115ca61cc006748fdc93c106458a49",
+  "size": 173050,
+  "notes": "Fixed Silk, Halo and Tide turning black after reopening the visuals."
 }
