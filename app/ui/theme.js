@@ -89,7 +89,52 @@ for (const n of ['Match', ...Object.keys(THEMES)]) {
   const b = document.createElement('button'), i = document.createElement('i'); b.className = 'sw'; b.dataset.t = n; if (n === 'Match') { i.className = 'mix'; b.title = 'Follows the cover of the song that is playing'; } else i.style.borderColor = THEMES[n][6]; b.append(i, n); b.onclick = () => setTheme(n);
   document.getElementById('swatches').append(b);
 }
-// The color picker. Moving it applies the color right away.
-document.getElementById('own').value = ownHex;
-document.getElementById('own').oninput = e => { ownHex = e.target.value; setTheme('Custom'); };
+/* The user's own color: a picker inside the menu, and a dropper that takes a color from something on the screen. */
+(() => {
+  const at = id => document.getElementById(id), shades = at('shades'), own = at('own'), hexBox = at('hex');
+  // The color as hue (0 to 359), strength and brightness (0 to 1). Kept apart from the hex, because a gray has no hue to read back.
+  let h = 0, s = 0, v = 0, waiting = 0;
+  const read = hex => { const c = rgbOf(hex).map(x => x / 255), M = Math.max(...c), d = M - Math.min(...c); if (d) h = Math.round(60 * (M === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : M === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4)) % 360; s = M ? d / M : 0; v = M; };
+  const write = () => '#' + [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0'); }).join('');
+  // Show the color on the controls. The hex box is left alone while someone is typing in it.
+  const draw = () => {
+    own.firstElementChild.style.background = ownHex; at('hue').value = h; shades.style.setProperty('--hue', `hsl(${h} 100% 50%)`); shades.firstElementChild.style.cssText = `left:${s * 100}%;top:${(1 - v) * 100}%;background:${ownHex}`;
+    shades.setAttribute('aria-valuetext', ownHex); if (document.activeElement !== hexBox) hexBox.value = ownHex;
+  };
+  // Use a color. The whole app is recolored at most once a frame, so dragging stays smooth.
+  const use = (hex, keep) => { ownHex = hex; if (!keep) read(hex); draw(); if (!waiting) waiting = requestAnimationFrame(() => { waiting = 0; setTheme('Custom'); }); };
+  const mix = () => use(write(), true);
+  // Drag anywhere on the square: strength across, brightness up. The pointer may leave the square while dragging.
+  const move = e => { const r = shades.getBoundingClientRect(), n = x => Math.max(0, Math.min(1, x)); s = n((e.clientX - r.left) / r.width); v = 1 - n((e.clientY - r.top) / r.height); mix(); };
+  shades.onpointerdown = e => { if (e.button) return; shades.setPointerCapture(e.pointerId); move(e); }; shades.onpointermove = e => { if (shades.hasPointerCapture(e.pointerId)) move(e); };
+  shades.onkeydown = e => { const d = { ArrowLeft: [-.02, 0], ArrowRight: [.02, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[e.key]; if (!d) return; e.preventDefault(); s = Math.max(0, Math.min(1, s + d[0])); v = Math.max(0, Math.min(1, v + d[1])); mix(); };
+  at('hue').oninput = e => { h = +e.target.value; mix(); };
+  hexBox.oninput = () => { const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hexBox.value.trim()); if (m) use('#' + (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]).toLowerCase()); };
+  hexBox.onblur = draw;
+  own.onclick = () => { const m = at('mixer'); m.hidden = !m.hidden; own.setAttribute('aria-expanded', !m.hidden); if (!m.hidden && themeName !== 'Custom') use(ownHex); };
+  // The dropper. Chromium's own can reach the whole screen, but on some computers it gives up at once. In that case, use ours.
+  const system = async () => { const t = performance.now(); try { return hexOf((await new EyeDropper().open()).sRGBHex); } catch { return performance.now() - t > 400 ? '' : null; } }; // '' means that the user cancelled.
+  const hexOf = c => /^#/.test(c) ? c.slice(0, 7).toLowerCase() : '#' + c.match(/\d+/g).slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join('');
+  // Ours: a still picture of the Offcuts window, with a magnifier that follows the pointer. A click takes the color and Escape cancels.
+  async function inside() {
+    const shot = await createImageBitmap(new Blob([await window.offcuts.snapshot()], { type: 'image/png' })), box = at('dropBox'), view = box.querySelector('canvas'), lens = at('lens'), g = view.getContext('2d', { willReadFrequently: true }), z = lens.getContext('2d');
+    view.width = shot.width; view.height = shot.height; g.drawImage(shot, 0, 0); box.returnValue = ''; lens.hidden = true;
+    // The pixel under the pointer, whatever the display scaling.
+    const spot = e => [e.clientX / innerWidth * view.width, e.clientY / innerHeight * view.height].map((n, i) => Math.max(0, Math.min([view.width, view.height][i] - 1, Math.floor(n))));
+    const under = e => { const d = g.getImageData(...spot(e), 1, 1).data; return '#' + [d[0], d[1], d[2]].map(x => x.toString(16).padStart(2, '0')).join(''); };
+    view.onpointermove = e => {
+      const [x, y] = spot(e), hex = under(e); lens.hidden = false; z.imageSmoothingEnabled = false; z.fillStyle = '#000'; z.fillRect(0, 0, 110, 110); z.drawImage(view, x - 5, y - 5, 11, 11, 0, 0, 110, 110); z.strokeStyle = '#000'; z.strokeRect(48.5, 48.5, 13, 13); z.strokeStyle = '#fff'; z.strokeRect(49.5, 49.5, 11, 11);
+      lens.style.cssText = `left:${e.clientX + (e.clientX > innerWidth - 150 ? -134 : 18)}px;top:${e.clientY + (e.clientY > innerHeight - 150 ? -134 : 18)}px;border-color:${hex}`;
+    };
+    view.onclick = e => box.close(under(e));
+    return new Promise(done => { box.onclose = () => { shot.close(); done(box.returnValue); }; box.showModal(); });
+  }
+  at('dropper').onclick = async () => {
+    const menu = at('colors'); let hex = window.EyeDropper ? await system() : null;
+    // Put the menu away first, so the colors behind it can be picked too. Two frames make sure that it is gone from the picture.
+    if (hex === null) try { menu.hidePopover(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); hex = await inside(); } catch (e) { console.warn('dropper: ' + e.message); }
+    if (hex) use(hex); if (!menu.matches(':popover-open')) menu.showPopover();
+  };
+  read(ownHex); draw();
+})();
 setTheme(themeName);

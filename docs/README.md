@@ -44,7 +44,7 @@ Songs you add play before the rest of the list. Drag to reorder, or press × to 
 
 ## Colors
 
-Pick an outline color with the ring at the bottom left, or choose **Match** to follow the album cover.
+Pick an outline color with the ring at the bottom left, or choose **Match** to follow the album cover. **Your own color** opens a picker, and the dropper beside it picks up a color you can see, such as one from an album cover.
 
 | Match | Aqua |
 |---|---|

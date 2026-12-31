@@ -1,7 +1,7 @@
 {
-  "version": "2.14.2",
+  "version": "2.14.3",
   "electron": "45.8.2",
-  "sha256": "4fc7d96b3914352be97289965ee964e89e6eb0bf64dd69075ec0532fff84d8fb",
-  "size": 317123,
-  "notes": "Customize layout now says what a visualizer behind your library keeps using."
+  "sha256": "25b70e5d0facecf5899b20d32df9b445597cd509e8989471701e74715363b0de",
+  "size": 321028,
+  "notes": "The color picker no longer disappears when you use its dropper."
 }

@@ -1,5 +1,8 @@
 # Changes
 
+## 2.14.3
+- Your own color: the picker is now part of the color menu instead of a separate window, which could close as soon as its dropper was used. The dropper has its own button and a magnifier, and there is a box for typing a hex color.
+
 ## 2.14.2
 - Customize layout now says that a visualizer behind the library keeps using memory and the graphics card while it is on, even when the music is paused.
 

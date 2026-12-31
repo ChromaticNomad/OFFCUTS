@@ -256,6 +256,8 @@ app.whenReady().then(() => {
     return {};
   });
   handle('background', background);
+  // A picture of this window only, for the color dropper. It is never saved.
+  handle('snapshot', async () => (await win.webContents.capturePage()).toPNG());
   // Notes: all of them once at the start, then one song at a time when something changes.
   const notes = new Notes(path.join(app.getPath('userData'), 'notes.json'), log);
   handle('notes', () => ({ ...notes.all }));

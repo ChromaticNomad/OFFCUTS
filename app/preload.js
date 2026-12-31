@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('offcuts', {
   background: call('background'),
   // The window was minimized (false) or brought back (true)
   onShown: fn => ipcRenderer.on('shown', (_e, v) => fn(v)),
+  // A picture of the player window, for the color dropper
+  snapshot: call('snapshot'),
   // Notes on songs
   notes: call('notes'), saveNotes: call('saveNotes'),
   // Drag a saved song into another program

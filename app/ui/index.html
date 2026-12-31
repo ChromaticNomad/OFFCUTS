@@ -33,9 +33,13 @@
   <section id="list" aria-label="Tracks"></section>
 </main>
 <!-- Color menu. theme.js adds the buttons. -->
-<div id="colors" popover="auto"><div id="swatches" role="group" aria-label="Outline color"></div><label id="ownRow">Your own color <input id="own" type="color"></label>
+<div id="colors" popover="auto"><div id="swatches" role="group" aria-label="Outline color"></div><div id="ownRow"><span>Your own color</span><button id="dropper" class="icon" aria-label="Pick a color with the dropper" title="Pick a color with the dropper"><svg viewBox="0 0 20 20"><path d="M11.2 5.6l3.2 3.2M12.6 7.2l-7 7-2.4.9.9-2.4 7-7M12.1 6.5l2-2a1.6 1.6 0 0 1 2.3 2.3l-2 2"/></svg></button><button id="own" aria-label="Choose your own color" aria-expanded="false"><i></i></button></div>
+  <!-- The color picker. It is part of this menu, not a window of its own, so nothing can close it halfway. -->
+  <div id="mixer" hidden><div id="shades" tabindex="0" role="slider" aria-label="Strength and brightness, use the arrow keys"><i></i></div><input id="hue" type="range" min="0" max="359" aria-label="Hue"><label>Hex <input id="hex" maxlength="7" spellcheck="false" autocomplete="off"></label></div>
   <!-- The user's own background. layout.js runs it. -->
   <div id="backRow"><span>Background</span><button id="backPick" class="quiet"></button><button id="backOff" class="quiet">Remove</button></div><label id="backDim"><span class="fadeName"></span><input type="range" min="0" max="95" class="fade"></label><p id="backNote" role="status" hidden></p></div>
+<!-- The dropper: a picture of the window to pick from, and a magnifier -->
+<dialog id="dropBox" aria-label="Click a color to use it, or press Escape"><canvas></canvas><canvas id="lens" width="110" height="110" hidden></canvas></dialog>
 <!-- Three-dot menu. Items with data-do are handled in app.js. -->
 <div id="menu" popover="auto">
   <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>

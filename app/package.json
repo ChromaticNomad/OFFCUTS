@@ -1,7 +1,7 @@
 {
   "name": "offcuts",
   "productName": "Offcuts",
-  "version": "2.14.2",
+  "version": "2.14.3",
   "main": "boot.js",
   "private": true,
   "updates": "ChromaticNomad/OFFCUTS"
