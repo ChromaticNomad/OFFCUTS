@@ -19,6 +19,10 @@ svg .solid { fill: var(--ink); stroke: none; } svg .dots { stroke-width: 3; }
 .icon:hover svg { stroke: var(--ink); }
 .quiet { color: var(--dim); padding: 5px 8px; border-radius: 6px; } .quiet:hover, .quiet[aria-pressed=true] { color: var(--ink); background: var(--rise); }
 /* The strip at the top that moves the window */
+/* Only this strip moves the window. Windows takes those clicks before the page sees them, and can go on doing so for an area that
+   is no longer there, so nothing else may be a handle. The visuals toolbar used to be one, and it blocked the volume slider.
+   While a menu or a card is open the strip lets go too, in case one opens over it. */
+body:has([popover=auto]:popover-open, #noteBox:popover-open, dialog[open]) #strip { -webkit-app-region: no-drag; } [popover] { -webkit-app-region: no-drag; }
 #strip { position: fixed; inset: 0 140px auto 0; height: 32px; -webkit-app-region: drag; }
 
 /* Project list. The mask fades its lower edge. */
@@ -125,8 +129,8 @@ main { position: relative; min-height: 0; }
 /* Visualizers. The stage covers everything, with its toolbar above and the player bar below. */
 #stage { position: fixed; inset: 0; z-index: 5; background: #000; }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#vizBar { position: absolute; inset: 0 0 auto; padding: 8px 150px 10px 12px; background: #0f0f0fe0; -webkit-app-region: drag; transition: opacity .25s; }
-#vizBar button, #vizBar label { -webkit-app-region: no-drag; }
+#vizBar { position: absolute; inset: 0 0 auto; padding: 8px 150px 10px 12px; background: #0f0f0fe0; transition: opacity .25s; }
+#vizBar button, #vizBar label, #vizBar select { -webkit-app-region: no-drag; }
 #scenes, #vizTools { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; } #scenes { flex-wrap: nowrap; } #scenes .quiet { flex: none; }
 #flip, #flipBack { width: 34px; height: 32px; flex: none; display: grid; place-items: center; color: #cfcfcf; } #flip svg, #flipBack svg { width: 18px; height: 18px; transition: transform .2s; } #flip.back svg, #flipBack svg { transform: scaleX(-1); } #flip:hover, #flipBack:hover { color: var(--tint); }
 #vizTools { margin-top: 2px; } #vizTools label { color: var(--dim); padding: 0 8px; }

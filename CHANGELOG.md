@@ -1,5 +1,8 @@
 # Changes
 
+## 2.13.1
+- Fixed: the volume slider in the three-dot menu could drag the window instead of moving. Only the strip at the very top of the window moves it now.
+
 ## 2.13.0
 - New music: songs, versions and projects that arrive after the first sync are listed at the top of the sidebar until they are played.
 - A dot marks what hasn't been played, and a short message says when something arrives while the app is open.
