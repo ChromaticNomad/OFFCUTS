@@ -7,6 +7,8 @@ const call = ch => (...a) => ipcRenderer.invoke(ch, ...a);
 contextBridge.exposeInMainWorld('offcuts', {
   // Library and account
   library: call('library'), sync: call('sync'), stop: call('stop'), signin: call('signin'), signout: call('signout'),
+  // New music: mark a song, a project or everything as heard
+  heard: call('heard'),
   // Playing and showing files
   stream: call('stream'), reveal: call('reveal'), chooseFolder: call('chooseFolder'),
   // Discord settings

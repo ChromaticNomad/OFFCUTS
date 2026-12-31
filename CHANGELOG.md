@@ -1,5 +1,10 @@
 # Changes
 
+## 2.13.0
+- New music: songs, versions and projects that arrive after the first sync are listed at the top of the sidebar until they are played.
+- A dot marks what hasn't been played, and a short message says when something arrives while the app is open.
+- What's new: a card opens once after an update that adds something. It is also in the three-dot menu.
+
 ## 2.12.1
 - Plume expands far more: hits throw the smoke to the top and sides of the window at normal sensitivity.
 

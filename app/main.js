@@ -141,9 +141,9 @@ function view() {
   return {
     root: lib.root, syncedAt: lib.data.syncedAt, state: lastState,
     projects: lib.data.projects.map(p => ({
-      slug: p.slug, title: p.title, artist: p.artist, folder: p.folder, color: p.color, gone: !!p.gone, cover: p.cover ? p.artId : null,
+      slug: p.slug, title: p.title, artist: p.artist, folder: p.folder, color: p.color, gone: !!p.gone, arrived: p.arrived || 0, cover: p.cover ? p.artId : null,
       tracks: p.tracks.map(t => ({ id: t.id, title: t.title, artist: t.artist, version: t.version, versions: t.versions, duration: t.duration, bpm: t.bpm, key: t.key, wave: t.wave,
-        saved: !!t.file, canDownload: t.canDownload, error: t.error || '', gone: !!t.gone, added: t.added, rev: t.savedAt || 0, ver: String((t.file ? t.audioId : t.mix) || '') })),
+        saved: !!t.file, canDownload: t.canDownload, error: t.error || '', gone: !!t.gone, fresh: t.fresh || '', freshAt: t.freshAt || 0, added: t.added, rev: t.savedAt || 0, ver: String((t.file ? t.audioId : t.mix) || '') })),
     })),
   };
 }
@@ -198,6 +198,8 @@ app.whenReady().then(() => {
   let news = null;
   handle('library', () => { news ||= update.confirm(); return view(); });
   handle('sync', () => { startSync(); });
+  // A new song was played, or everything was marked as heard.
+  handle('heard', (slug, id) => { try { lib.heard(slug, id); } catch (e) { log(`heard: ${e.message}`); } });
   handle('stop', () => { lib.cancelled = true; });
   handle('signin', async () => {
     // Marking the site as ready stops a background sync from reloading the page during sign-in.

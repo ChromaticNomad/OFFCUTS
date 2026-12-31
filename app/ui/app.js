@@ -68,6 +68,7 @@ const frac = () => { const d = audio.duration || now?.t.duration; return d ? aud
 
 // The tracks to list: search results, everything newest first, or one project.
 function shown() {
+  if (view === 'new' && !query.trim()) return freshRows().filter(x => x.t);
   const q = query.trim().toLowerCase();
   if (q) return lib.projects.flatMap(p => p.tracks.filter(t => `${t.title} ${t.artist} ${t.version} ${p.title} ${p.artist}`.toLowerCase().includes(q)).map(t => ({ p, t })));
   if (view === 'all') return lib.projects.flatMap(p => p.tracks.map(t => ({ p, t }))).sort((a, b) => b.t.added - a.t.added);
@@ -77,23 +78,85 @@ function shown() {
 // A track can play if it is saved here or still online.
 const playable = x => x.t.saved || !x.t.gone;
 
-// Show a project, or 'all'. This also clears the search.
-function openView(v) { view = v === 'all' || lib.projects.some(p => p.slug === v) ? v : 'all'; query = $('search').value = ''; document.body.classList.remove('browse'); store.set('view', view); $('list').scrollTop = 0; render(); }
+/* New music: songs and versions that arrived since the library was first brought over, until they are played.
+   sync.js decides what is new. 'song' is a song that was not there before, and 'version' is a replacement for one that was. */
+const isFresh = t => !!t.fresh && !t.gone;
+const dot = () => { const d = el('i', { className: 'dot', title: 'New' }); d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'New'); return d; };
+// kept: songs played while the New music page is open. They stay listed until it closes, so rows don't jump away under the pointer.
+const kept = new Map();
+// The lines of the page, newest first. A project that arrived whole is one line, so a big one doesn't bury everything else.
+function freshRows(stay = view === 'new') {
+  const out = [];
+  for (const p of lib.projects) {
+    const ts = p.tracks.filter(t => isFresh(t) || (stay && kept.has(id(p, t))));
+    if (p.arrived && ts.length > 1) out.push({ p, n: p.tracks.filter(isFresh).length, at: Math.max(...ts.map(t => t.freshAt || kept.get(id(p, t)).at)) });
+    else for (const t of ts) out.push({ p, t, kind: t.fresh || kept.get(id(p, t)).kind, at: t.freshAt || kept.get(id(p, t)).at });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+// 'today', 'yesterday', 'Tuesday' or '3 December'.
+function dayOf(ms) {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 864e5);
+  return days < 1 ? 'today' : days < 2 ? 'yesterday' : new Date(ms).toLocaleDateString([], days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' });
+}
+// The line under the heading.
+function newLine() { const left = freshRows(false), day = left.length && dayOf(Math.min(...left.map(x => x.at))); return left.length ? `${count(left.length, 'change')} ${day === 'today' ? 'today' : `since ${day}`}` : "You've heard everything new"; }
+function newPage() {
+  const items = freshRows(), songs = items.filter(x => x.t), n = freshRows(false).length;
+  const kids = [el('div', { className: 'head' }, el('div', {}, el('h1', { textContent: 'New music' }), el('p', { textContent: newLine() })))];
+  for (const x of items) {
+    const { p, t } = x, pic = el('span', { className: 'mini' }, p.cover ? el('img', { src: coverUrl(p), alt: '', draggable: false }) : null); if (p.color) pic.style.background = p.color;
+    // A whole project opens. A song plays, and the rest of the new songs follow it.
+    if (!t) { kids.push(el('button', { className: 'row fresh', onclick: () => openView(p.slug), oncontextmenu: e => queueView.open(e, queueView.project(p)) }, pic, el('span', { className: 'name' }, el('b', {}, p.title, x.n ? dot() : null), el('small', { textContent: `${p.artist ? p.artist + ', ' : ''}${count(p.tracks.length, 'song')}` })), el('span', { className: 'kind', textContent: 'New project' }))); continue; }
+    const cv = el('canvas'), i = songs.indexOf(x); cv._wave = t.wave; cv.dataset.id = id(p, t);
+    const r = el('button', { className: 'row fresh' + (now?.id === cv.dataset.id ? ' on' : ''), draggable: t.saved, title: clock(t.duration) + (t.saved ? '. Drag into your DAW.' : ''), onclick: () => start(songs, i), oncontextmenu: e => queueView.open(e, queueView.song(x, { rows: songs, i })), ondragstart: e => { e.preventDefault(); api.drag(p.slug, t.id); } },
+      pic, el('span', { className: 'name' }, el('b', {}, t.title, isFresh(t) ? dot() : null), el('small', { textContent: [p.title, t.version].filter(Boolean).join(', ') })), cv, el('span', { className: 'kind', textContent: x.kind === 'version' ? 'New version' : 'New song' }));
+    r.dataset.id = cv.dataset.id; kids.push(r); seen.observe(cv);
+  }
+  if (n) kids.push(el('button', { className: 'quiet heard', textContent: 'Mark all as heard', onclick: allHeard }));
+  return kids;
+}
+// A new song started playing. Take its dots away without redrawing the list the user is in.
+function heard(p, t) {
+  const real = full.projects.find(x => x.slug === p.slug)?.tracks.find(x => x.id === t.id) || t; if (!real.fresh) return;
+  if (view === 'new') kept.set(id(p, t), { kind: real.fresh, at: real.freshAt });
+  real.fresh = t.fresh = ''; api.heard(p.slug, t.id); document.querySelectorAll('.row').forEach(r => { if (r.dataset.id === id(p, t)) r.querySelector('.dot')?.remove(); });
+  renderShelf(); const line = view === 'new' && !query && document.querySelector('.head p'); if (line) { line.textContent = newLine(); if (!freshRows(false).length) document.querySelector('.heard')?.remove(); }
+}
+function allHeard() { for (const p of full.projects) for (const t of p.tracks) t.fresh = ''; kept.clear(); api.heard(); render(); }
+// Say when something new arrives while the app is open. told holds what is known already. The message waits for the sync to
+// finish, so ten new songs make one message.
+let told = null;
+function greet() {
+  const all = lib.projects.flatMap(p => p.tracks.filter(isFresh).map(t => ({ p, t, key: `${id(p, t)}/${t.freshAt}` })));
+  if (!told) { told = new Set(all.map(x => x.key)); return; }
+  if (state.phase === 'reading' || state.phase === 'downloading') return;
+  const next = all.filter(x => !told.has(x.key)); if (!next.length) return; for (const x of next) told.add(x.key);
+  const x = next[0], one = new Set(next.map(y => y.p.slug)).size === 1;
+  window.queueView?.toast(next.length === 1 ? `New ${x.t.fresh === 'version' ? 'version of' : 'song:'} ${x.t.title} in ${x.p.title}` : one && x.p.arrived ? `New project: ${x.p.title}` : `${next.length} new songs${one ? ` in ${x.p.title}` : ''}`, 6000);
+}
+
+// Show a project, 'new' or 'all'. This also clears the search.
+function openView(v) { if (v !== view) kept.clear(); view = v === 'all' || v === 'new' || lib.projects.some(p => p.slug === v) ? v : 'all'; query = $('search').value = ''; document.body.classList.remove('browse'); if (view !== 'new') store.set('view', view); $('list').scrollTop = 0; render(); }
 // Draw the project list, keeping its scroll position.
 function renderShelf() {
   const top = $('shelf').scrollTop, kids = [];
   if (lib.projects.length) {
     const pick = v => () => openView(v);
     const all = el('button', { className: 'proj', onclick: pick('all'), textContent: 'All tracks' });
-    all.setAttribute('aria-current', view === 'all' && !query); kids.push(all);
+    all.setAttribute('aria-current', view === 'all' && !query);
+    // New music sits first, and only while there is some. It stays while its page is open.
+    const n = freshRows(false).length;
+    if (n || view === 'new') { const b = el('button', { className: 'proj has', onclick: pick('new') }, el('span', { textContent: 'New music' }), n ? el('b', { textContent: n }) : null); b.setAttribute('aria-current', view === 'new' && !query); kids.push(b); }
+    kids.push(all);
     // Group by [untitled] folder. Projects without a folder come first.
     const groups = new Map();
     for (const p of lib.projects) { const g = p.gone ? 'No longer in your [untitled] library' : p.folder; groups.has(g) ? groups.get(g).push(p) : groups.set(g, [p]); }
     for (const [g, ps] of [...groups].sort((a, b) => (a[0] !== '') - (b[0] !== ''))) {
       if (g) kids.push(el('h2', { textContent: g }));
       for (const p of ps) {
-        const b = el('button', { className: 'proj', onclick: pick(p.slug), oncontextmenu: e => queueView.open(e, queueView.project(p)), textContent: p.title, title: p.title });
-        b.setAttribute('aria-current', view === p.slug && !query); kids.push(b);
+        const b = el('button', { className: 'proj', onclick: pick(p.slug), oncontextmenu: e => queueView.open(e, queueView.project(p)), title: p.title }, el('span', { textContent: p.title }), p.tracks.some(isFresh) ? dot() : null);
+        b.classList.toggle('has', p.tracks.some(isFresh)); b.setAttribute('aria-current', view === p.slug && !query); kids.push(b);
       }
     }
   }
@@ -111,6 +174,7 @@ function note(p, t) {
 function renderList() {
   const box = $('list'), top = box.scrollTop, kids = []; seen.disconnect();
   if (!lib.projects.length) { box.replaceChildren(empty()); return; }
+  if (view === 'new' && !query.trim()) { box.replaceChildren(...newPage()); box.scrollTop = top; return; }
   const rows = shown(), q = query.trim(), p = !q && lib.projects.find(x => x.slug === view);
   const total = rows.reduce((s, x) => s + x.t.duration, 0), text = `${count(rows.length, 'track')}, ${clock(total)}`;
   // The heading: cover, title, then artist and totals.
@@ -122,7 +186,7 @@ function renderList() {
     const cv = el('canvas'); cv._wave = t.wave; cv.dataset.id = id(pr, t);
     const r = el('button', { className: 'row' + (now?.id === cv.dataset.id ? ' on' : ''), draggable: t.saved, title: clock(t.duration) + (t.saved ? '. Drag into your DAW.' : ''),
       onclick: () => start(rows, i), oncontextmenu: e => queueView.open(e, queueView.song(x, { rows, i })), ondragstart: e => { e.preventDefault(); api.drag(pr.slug, t.id); } },
-      el('span', { className: 'name' }, el('b', { textContent: t.title }), sub ? el('small', { textContent: sub }) : null), cv,
+      el('span', { className: 'name' }, el('b', {}, t.title, isFresh(t) ? dot() : null), sub ? el('small', { textContent: sub }) : null), cv,
       el('span', { className: 'nums' }, el('span', { textContent: t.bpm || '', title: 'BPM' }), el('span', { textContent: t.key, title: 'Key' })));
     r.dataset.id = cv.dataset.id; kids.push(r); seen.observe(cv);
   });
@@ -160,7 +224,7 @@ function follow() { const p = (now && lib.projects.find(x => x.slug === now.p.sl
 // Clicking a row plays it and queues the rest of that list. Clicking the playing row pauses it.
 function start(rows, i) {
   if (now && now.id === id(rows[i].p, rows[i].t)) return toggle();
-  playFrom(rows, rows[i], query.trim() ? 'search results' : view === 'all' ? 'All tracks' : rows[i].p.title);
+  playFrom(rows, rows[i], query.trim() ? 'search results' : view === 'new' ? 'New music' : view === 'all' ? 'All tracks' : rows[i].p.title);
 }
 // The queue gets its own copies, so marking an entry there never changes the list it came from.
 const fromBase = () => base.map(x => ({ ...x }));
@@ -236,6 +300,7 @@ function tick() {
 // Redraw ten times a second while playing, and not at all when hidden.
 let raf; const loop = () => { if (!document.hidden) tick(); raf = setTimeout(loop, 100); };
 // Swap the play and pause icons.
+audio.onplaying = () => { if (now) heard(now.p, now.t); };
 audio.onplay = () => { clearTimeout(raf); loop(); $('playIcon').setAttribute('d', 'M5 3h3.4v14H5zM11.6 3H15v14h-3.4z'); $('play').setAttribute('aria-label', 'Pause'); };
 audio.onpause = () => { clearTimeout(raf); tick(); $('playIcon').setAttribute('d', 'M5.5 3l11 7-11 7z'); $('play').setAttribute('aria-label', 'Play'); };
 audio.onseeked = tick; audio.onloadedmetadata = tick; audio.onended = () => step(1, true);
@@ -277,14 +342,14 @@ $('back').onclick = () => { document.body.classList.add('browse'); };
 $('sync').onclick = () => state.phase === 'signedout' ? api.signin() : state.phase === 'reading' || state.phase === 'downloading' ? api.stop() : api.sync();
 $('menu').onclick = async e => {
   const a = e.target.dataset.do; if (a || ['sync', 'visualsTop', 'analyzeTop'].includes(e.target.id)) $('menu').hidePopover(); if (!a) return;
-  if (a === 'discord') openDiscord();
+  if (a === 'discord') openDiscord(); if (a === 'news') news.open();
   if (a === 'folder') api.reveal(); if (a === 'signout') { window.viz?.close(); api.signout(); }
   if (a === 'move') { const r = await api.chooseFolder(); if (r?.error) { $('status').textContent = r.error; $('status').hidden = false; } }
 };
 // Keyboard: Space plays or pauses, the arrows seek, Ctrl with an arrow changes track, Ctrl+F or / searches,
 // N adds a note, and Escape leaves the search. The visualizers handle their own keys first.
 document.onkeydown = e => {
-  if ($('discord').open) return;
+  if ($('discord').open || $('news').open) return;
   const typing = e.target === $('search');
   if (e.key === 'Escape' && window.notesView?.isOpen && !document.querySelector('[popover=auto]:popover-open')) { e.preventDefault(); notesView.hide(); return; }
   if (e.key === 'Escape' && window.queueView?.isOpen && !document.querySelector('[popover=auto]:popover-open')) { e.preventDefault(); queueView.hide(); return; }
@@ -299,7 +364,7 @@ document.onkeydown = e => {
   if (e.key === 'ArrowLeft') { e.preventDefault(); e.ctrlKey ? step(-1) : seekTo(audio.currentTime - 5); }
 };
 // Space on a focused row would also click it; the key handler above already acts.
-document.onkeyup = e => { if (e.key === ' ' && now && e.target !== $('search') && !$('discord').open) e.preventDefault(); };
+document.onkeyup = e => { if (e.key === ' ' && now && e.target !== $('search') && !$('discord').open && !$('news').open) e.preventDefault(); };
 
 // Take in a new copy of the library, and keep the open project and the queue pointing at the right things.
 // Deleted means gone from [untitled] but still on this computer. Hiding only changes what is listed. No file is touched.
@@ -310,13 +375,13 @@ function toggleGone() { hideGone = !hideGone; store.set('hideGone', hideGone); s
 $('hideGone').onclick = toggleGone;
 function setLib(v) {
   full = v; lib = tidy(v); showGone(); state = v.state || state;
-  if (view !== 'all' && !lib.projects.some(p => p.slug === view)) view = lib.projects.length ? (store.get('view', 'all')) : null;
-  if (view && view !== 'all' && !lib.projects.some(p => p.slug === view)) view = 'all';
+  if (view !== 'all' && view !== 'new' && !lib.projects.some(p => p.slug === view)) view = lib.projects.length ? (store.get('view', 'all')) : null;
+  if (view && view !== 'all' && view !== 'new' && !lib.projects.some(p => p.slug === view)) view = 'all';
   // Point the queue at fresh track objects so newly saved files are used.
   // This looks through everything, so a song that was just hidden keeps playing.
   const map = new Map(full.projects.flatMap(p => p.tracks.map(t => [id(p, t), { p, t }])));
   const fresh = x => { const y = map.get(id(x.p, x.t)); return y ? { ...y, added: x.added } : x; }; queue = queue.map(fresh); base = base.map(fresh); window.queueView?.draw();
-  render(); window.notesView?.refresh();
+  render(); window.notesView?.refresh(); greet();
 }
 api.onLibrary(setLib);
 // A new sync state only needs the status line, unless the empty screen has to change its message.

@@ -95,6 +95,16 @@ class Library {
     return p && (id ? p.tracks.find(t => t.id === id) : p);
   }
 
+  // The user has played a song, or marked it as heard. Without a project, everything is marked.
+  heard(slug, id) {
+    for (const p of slug ? [this.find(slug)].filter(Boolean) : this.data.projects) {
+      for (const t of p.tracks) if (!id || t.id === id) { delete t.fresh; delete t.freshAt; }
+      // A new project stops being new once nothing in it is.
+      if (!p.tracks.some(t => t.fresh || t.due)) delete p.arrived;
+    }
+    this.save();
+  }
+
   // Read data from the site. Waits and retries when it is busy, a little longer each time.
   async json(p, tries = 4) {
     for (let i = 0; ; i++) {
@@ -268,9 +278,11 @@ class Library {
   }
   // Bring one project's local record up to date, and list the files it still needs.
   mergeProject(rp, full, order, jobs) {
+    // Anything that turns up after the first full sync counts as new. The first sync does not, or the whole library would.
+    const later = !!this.data.syncedAt;
     const src = { ...rp, ...(full.project || {}) };
     let p = this.data.projects.find(x => x.slug === rp.slug);
-    if (!p) { p = { slug: rp.slug, tracks: [] }; this.data.projects.push(p); }
+    if (!p) { p = { slug: rp.slug, tracks: [] }; if (later) p.arrived = Date.now(); this.data.projects.push(p); }
     // The folder name is chosen once. Renaming a project online does not move files on disk.
     p.dir = p.dir || this.projectDir(src.title || 'untitled project', rp.slug);
     // stock is set when the project uses one of the built-in covers.
@@ -291,7 +303,7 @@ class Library {
     const before = new Map(p.tracks.map(t => [t.id, t])), next = [];
     for (const rt of Array.isArray(full.tracks) ? full.tracks : []) {
       if (!rt || !rt.id || !rt.audio_url) continue;
-      const t = before.get(rt.id) || { id: rt.id };
+      const t = before.get(rt.id) || { id: rt.id }, known = before.has(rt.id), mixWas = t.mix;
       before.delete(rt.id);
       // Scale the waveform so its loudest point is 100.
       const max = Math.max(1, ...(rt.waveform || []));
@@ -306,9 +318,15 @@ class Library {
       // ver changes whenever someone uploads a new version of the track.
       const ver = rt.track_audio_id || rt.audio_url; t.mix = rt.track_audio_id || '';
       const ext = audioExt(rt);
+      // due: 'song' or 'version', waiting to be shown as new. A song nobody has played yet stays a new song when it is replaced.
+      if (later && !known) t.due = 'song';
+      else if (later && mixWas && t.mix && mixWas !== t.mix) t.due = t.fresh === 'song' || t.due === 'song' ? 'song' : 'version';
+      const ready = !(t.canDownload && (t.audioId !== ver || !this.has(t.file)));
+      // Songs that are saved here are only called new once the file has arrived, so playing one never gives the old version.
+      if (ready) announce(t);
       // Download only if the artist allows it, and only if the version is new or the file is missing.
       // needsPlay: also fetch the site's MP3 when the player cannot open the original.
-      if (t.canDownload && (t.audioId !== ver || !this.has(t.file))) {
+      if (!ready) {
         jobs.push({ kind: 'track', project: p, track: t, ver, ext, needsPlay: (!PLAYABLE.has(ext) || rt.codec === 'alac') && !!t.fallback });
       }
       next.push(t);
@@ -347,10 +365,12 @@ class Library {
     const rel = this.freePath(project.dir, t.title, ext);
     await fsp.mkdir(path.dirname(path.join(this.root, rel)), { recursive: true });
     await fsp.rename(path.join(this.root, tmp), path.join(this.root, rel));
-    Object.assign(t, { file: rel, audioId: ver, bytes, ext, error: null, savedAt: Date.now() });
+    Object.assign(t, { file: rel, audioId: ver, bytes, ext, error: null, savedAt: Date.now() }); announce(t);
     return true;
   }
 }
+// Mark a song as new, from now until it is played. The player reads fresh and freshAt.
+function announce(t) { if (t.due) { t.fresh = t.due; t.freshAt = Date.now(); delete t.due; } }
 // Run a job for every item, a few at a time. The first error stops new jobs from starting and is then reported.
 async function pool(items, size, fn) {
   let i = 0, failed = null;

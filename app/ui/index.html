@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Only this app's own files may load. Pictures and audio come through the app's offcuts:// address. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src offcuts: blob:; media-src offcuts:; connect-src offcuts:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' offcuts: blob:; media-src offcuts:; connect-src offcuts:">
 <title>Offcuts</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -49,6 +49,7 @@
   <button data-do="folder">Open library folder</button>
   <button data-do="move">Change library folder</button>
   <button data-do="signout">Sign out</button>
+  <button data-do="news">What's new</button>
   <button id="updateCheck" hidden>Check for updates</button>
   <p id="root"></p>
   <p id="version"></p>
@@ -100,6 +101,8 @@
   <div id="time"><span id="cur">0:00</span> of <span id="dur">0:00</span><button id="visuals">Visuals</button></div>
 </footer>
 <!-- Discord settings -->
+<!-- What's new: opens once after an update that adds something. Filled in by ui/news.js. -->
+<dialog id="news" aria-labelledby="newsTitle"></dialog>
 <dialog id="discord" aria-labelledby="dTitle">
   <form method="dialog">
     <h2 id="dTitle">Discord status</h2>
@@ -132,6 +135,7 @@
 <script src="output.js"></script>
 <script src="queue.js"></script>
 <script src="notes.js"></script>
+<script src="news.js"></script>
 <script src="updates.js"></script>
 </body>
 </html>

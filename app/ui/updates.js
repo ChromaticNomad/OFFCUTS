@@ -15,7 +15,7 @@ look.onclick = async () => {
 api.onUpdate(show);
 // Ask after the library has loaded, because that is when a fresh update counts as working.
 api.library().then(() => api.update()).then(u => {
-  show(u); if (u.updated) queueView.toast(`Updated to ${u.updated}${u.text ? `. ${u.text}` : ''}`, 7000);
+  show(u); if (!news.greet(!!u.updated) && u.updated) queueView.toast(`Updated to ${u.updated}${u.text ? `. ${u.text}` : ''}`, 7000);
   if (u.failed) queueView.toast(`Version ${u.failed} didn't open properly, so Offcuts went back to ${u.version}`, 7000);
 }).catch(() => {});
 })();

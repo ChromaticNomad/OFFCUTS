@@ -89,6 +89,15 @@ main { position: relative; min-height: 0; }
 /* Sensitivity, from a right-click on a visualizer */
 #tune { inset: auto; margin: 0; width: 260px; padding: 12px 14px 10px; } #tuneName { font-weight: 600; } #tune label { display: flex; justify-content: space-between; margin-top: 6px; color: var(--dim); } #sensAt { color: var(--ink); font-variant-numeric: tabular-nums; }
 #sens { display: block; width: 100%; margin: 10px 0 8px; accent-color: var(--tint); } #tune button { margin-left: -8px; } #tune button:disabled { color: var(--dim); opacity: .55; cursor: default; background: none; }
+/* New music: the dot on anything not played yet, the line in the sidebar, and the rows of its page */
+.dot { display: inline-block; flex: none; width: 7px; height: 7px; margin-left: 9px; border-radius: 50%; background: var(--tint); vertical-align: 2px; }
+.proj.has { display: flex; align-items: center; } .proj.has span { overflow: hidden; text-overflow: ellipsis; } .proj.has b { margin-left: auto; padding-left: 12px; color: var(--tint); font-weight: 600; font-variant-numeric: tabular-nums; }
+.row.fresh { min-height: 68px; gap: 20px; contain-intrinsic-height: 68px; } .row.fresh canvas { flex-basis: 230px; } .mini { flex: none; width: 46px; height: 46px; border-radius: 4px; overflow: hidden; background: var(--rise); } .mini img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.kind { flex: none; width: 104px; text-align: right; font-size: 14px; color: var(--tint); } .heard { margin: 16px 0 0; }
+/* What's new, after an update */
+#news { margin: auto; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; overflow: auto; background: var(--well); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; } #news::backdrop { background: #0009; }
+#news img { display: block; width: 100%; aspect-ratio: 26 / 11.5; object-fit: cover; } #news div { padding: 22px 26px 20px; } #news h2 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin-bottom: 14px; }
+#news h3 { font-size: 16px; font-weight: 600; margin-top: 12px; } #news p { margin-top: 2px; font-size: 15px; line-height: 1.45; color: var(--dim); } #news footer { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; font-size: 14px; color: var(--dim); }
 /* Queue panel. The dot on its button means songs were added by hand. */
 #queueBtn { position: relative; margin-left: -8px; } #queueBtn[aria-expanded=true] svg, #queueBtn.has svg { stroke: var(--tint); } #queueBtn.has .solid, #queueBtn[aria-expanded=true] .solid { fill: var(--tint); }
 #queue, #notes { inset: auto; margin: 0; width: min(400px, calc(100vw - 16px)); padding: 0; overflow: hidden; } #queue > div, #notes > div { max-height: min(62vh, 560px); overflow-y: auto; padding: 10px 10px 14px; scrollbar-color: var(--rise) transparent; }

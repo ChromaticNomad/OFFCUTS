@@ -1,7 +1,7 @@
 {
-  "version": "2.12.1",
+  "version": "2.13.0",
   "electron": "45.8.2",
-  "sha256": "f7c91294c159990b99d9ceccbfb77145bbf3f0d10863039976b4ef32b9faa339",
-  "size": 196209,
-  "notes": "Plume smoke expands far more."
+  "sha256": "dd77319d389b92980a8821a95c92e439af59ffb6c649a3dc3fe3b6edc60440e0",
+  "size": 272468,
+  "notes": "New music at the top of the sidebar, and a What's new card after updates."
 }

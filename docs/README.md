@@ -10,6 +10,14 @@ Offcuts reads your [untitled] library and saves the songs whose artists allow do
 
 Drag a saved song out of the list to drop the file into your DAW.
 
+## New music
+
+![New songs, a new project and a new version](images/new-music.png)
+
+Songs, versions and projects that arrive after the first sync are listed under **New music** at the top of the sidebar. A dot marks what you haven't played, and it goes away once you play it. When there is nothing new, the line is hidden. If something arrives while Offcuts is open, a short message says so.
+
+When a song is replaced, the previous file moves to an **Older versions** folder inside its project folder.
+
 ## Notes
 
 Press **N** while a song plays to write a note at that moment.
@@ -85,5 +93,9 @@ Left to right, top to bottom: Bars, Waveform, Ring, Particles, Terrain, Tunnel, 
 Right-click Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand or Magnet to set how strongly it reacts, from 25% to 300%. Higher lets quieter hits through and makes every hit land harder. Each one remembers its own setting.
 
 ## Updates
+
+![The card after an update](images/whats-new.png)
+
+After an update that adds something, a card shows what's new. You can open it again from the three-dot menu.
 
 Offcuts looks for a new version when it opens and every four hours, and installs it when you close the app. If a new version won't open, it goes back to the one before.
