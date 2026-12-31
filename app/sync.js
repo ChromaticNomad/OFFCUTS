@@ -111,7 +111,7 @@ class Library {
   }
   // List every project in the library, going into folders and the folders inside them.
   async listProjects() {
-    const found = new Map(), seen = new Set();
+    const found = new Map(), seen = new Set(); this.missed = 0;
     const visit = async (url, folderName) => {
       const data = await this.json(url);
       const projects = findList(data, 'projects'), folders = findList(data, 'folders');
@@ -126,13 +126,18 @@ class Library {
         if (p && p.slug && !found.has(p.slug)) found.set(p.slug, { ...p, folderName });
       }
       for (const raw of folders || []) {
-        const f = unwrap(raw, 'folder');
+        // A folder's name and link sit in its 'metadata'. Older answers had them directly on the folder.
+        const f = unwrap(unwrap(raw, 'folder'), 'metadata');
+        // Never skip a folder quietly: count it, so the player can say that something is missing.
+        if (!f || !f.slug) { this.missed++; this.log('Folder without a link, keys: ' + Object.keys(f || {}).join(', ')); continue; }
         // Skip folders already visited, so a loop cannot run forever.
-        if (!f || !f.slug || seen.has(f.slug)) continue;
+        if (seen.has(f.slug)) continue;
         seen.add(f.slug);
         // Nested folders show as 'Outer / Inner'.
         const name = [folderName, f.title || 'untitled folder'].filter(Boolean).join(' / ');
-        await visit(`/library/folder/${encodeURIComponent(f.slug)}?_data=${encodeURIComponent('routes/library.folder.$folderSlug')}`, name);
+        // One folder that will not open should not stop the rest of the library.
+        try { await visit(`/library/folder/${encodeURIComponent(f.slug)}?_data=${encodeURIComponent('routes/library.folder.$folderSlug')}`, name); }
+        catch (e) { if (e.signedOut) throw e; this.missed++; this.log(`Folder ${name}: ${e.message}`); }
       }
     };
     await visit(`/library?_data=${encodeURIComponent('routes/library._index')}`, '');
@@ -219,7 +224,8 @@ class Library {
         st.read = ++read; st.projects = remote.length; tell();
       });
       // Projects that left the online library are marked and moved to the end. Nothing is deleted.
-      for (const p of this.data.projects) p.gone = !live.has(p.slug);
+      // If a folder could not be opened, its projects are only out of sight, so leave their mark as it was.
+      for (const p of this.data.projects) p.gone = live.has(p.slug) ? false : this.missed ? !!p.gone : true;
       this.data.projects.sort((a, b) => (a.gone - b.gone) || (a.order - b.order));
       this.save();
 
@@ -246,6 +252,7 @@ class Library {
         this.data.syncedAt = Date.now();
         st.phase = 'idle';
         st.message = st.failed ? `${st.failed} ${st.failed === 1 ? 'track' : 'tracks'} didn't download. Sync again to retry.`
+          : this.missed ? `${this.missed} ${this.missed === 1 ? 'folder' : 'folders'} couldn't be opened. Sync again to retry.`
           : unread ? `${unread} ${unread === 1 ? 'project' : 'projects'} couldn't be read. Sync again to retry.` : '';
       }
       this.save();

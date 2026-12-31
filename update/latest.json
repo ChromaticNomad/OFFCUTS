@@ -1,7 +1,7 @@
 {
-  "version": "2.11.0",
+  "version": "2.11.1",
   "electron": "45.8.2",
-  "sha256": "6a6530c417872d7d0d403a054ac2ac085a326a03c5c14d551a444fa9cd71244c",
-  "size": 191143,
-  "notes": "Five new visualizers with a right-click sensitivity slider, and Spectrogram and Meters moved to Analyze."
+  "sha256": "a67857581781840d4b7fc7c3cce17db2f36c2a912fdbfe8a23fc53ffac61532c",
+  "size": 192130,
+  "notes": "Projects inside folders now load. Plume glows on black, and Reactor has five cores."
 }

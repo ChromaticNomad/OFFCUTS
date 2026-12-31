@@ -1,5 +1,11 @@
 # Changes
 
+## 2.11.1
+- Fixed: projects inside [untitled] folders were skipped, so libraries with folders looked almost empty.
+- If a folder can't be opened, the player now says so, and the rest of the library still loads.
+- Plume is now glowing smoke on black, in the chosen color.
+- Reactor has five cores. The big one fires on the bass, and each of the others follows a higher part of the song.
+
 ## 2.11.0
 - Five new visualizers: Sail, Harp, Burn, Reactor and Plume. The song's own wave draws them, or its hits push a real string or liquid.
 - Right-click any of the five to set its sensitivity, from 25% to 300%. Each one remembers its own setting.

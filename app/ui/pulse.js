@@ -77,9 +77,9 @@ const F={
  div:full(`uniform sampler2D V;void main(){vec2 e=1./res;o=vec4(.5*(texture(V,uv+vec2(e.x,0)).x-texture(V,uv-vec2(e.x,0)).x+texture(V,uv+vec2(0,e.y)).y-texture(V,uv-vec2(0,e.y)).y),0,0,1);}`),
  pres:full(`uniform sampler2D P,D;void main(){vec2 e=1./res;o=vec4((texture(P,uv+vec2(e.x,0)).x+texture(P,uv-vec2(e.x,0)).x+texture(P,uv+vec2(0,e.y)).x+texture(P,uv-vec2(0,e.y)).x-texture(D,uv).x)*.25,0,0,1);}`),
  grad:full(`uniform sampler2D V,P;void main(){vec2 e=1./res;vec2 g=.5*vec2(texture(P,uv+vec2(e.x,0)).x-texture(P,uv-vec2(e.x,0)).x,texture(P,uv+vec2(0,e.y)).x-texture(P,uv-vec2(0,e.y)).x);o=vec4(texture(V,uv).xy-g,0,1);}`),
- splat:prog(H0+`uniform vec4 P[40],Q[40];uniform float asp;out vec2 k;out vec4 v;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec4 p=P[gl_InstanceID];k=c*2.4;v=Q[gl_InstanceID];gl_Position=vec4((p.xy+c*2.4*p.z/vec2(asp,1.))*2.-1.,0,1);}`,H0+`in vec2 k;in vec4 v;out vec4 o;void main(){o=v*exp(-dot(k,k));}`)};
+ splat:prog(H0+`uniform vec4 P[64],Q[64];uniform float asp;out vec2 k;out vec4 v;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec4 p=P[gl_InstanceID];k=c*2.4;v=Q[gl_InstanceID];gl_Position=vec4((p.xy+c*2.4*p.z/vec2(asp,1.))*2.-1.,0,1);}`,H0+`in vec2 k;in vec4 v;out vec4 o;void main(){o=v*exp(-dot(k,k));}`)};
 class Fluid{
- constructor(w,h){const asp=w/h,sh=144,sw=Math.round(sh*asp),dh=Math.min(h,540),dw=Math.round(dh*asp);this.asp=asp;this.v=pair(sw,sh);this.p=pair(sw,sh);this.c=buf2(sw,sh);this.d=buf2(sw,sh);this.q=pair(dw,dh);this.P=new Float32Array(160);this.Q=new Float32Array(160);this.V=new Float32Array(160)}
+ constructor(w,h){const asp=w/h,sh=144,sw=Math.round(sh*asp),dh=Math.min(h,540),dw=Math.round(dh*asp);this.asp=asp;this.v=pair(sw,sh);this.p=pair(sw,sh);this.c=buf2(sw,sh);this.d=buf2(sw,sh);this.q=pair(dw,dh);this.P=new Float32Array(256);this.Q=new Float32Array(256);this.V=new Float32Array(256)}
  // Give the memory back.
  drop(){for(const x of[this.v,this.p,this.q])x.drop();for(const x of[this.c,this.d]){gl.deleteFramebuffer(x.fb);gl.deleteTexture(x)}}
  // n jets: P holds x, y, size. V holds the push. Q holds the color that comes out.
@@ -138,22 +138,36 @@ class Burn{constructor(w,h){this.asp=w/h;const y=Math.min(h,720);this.q=pair(Mat
   pass(BURN.fade,q.b,{Q:q.a,zoom:dt*(.12+this.push*1.3),turn:dt*(.10+.9*S.mi-.8*S.snap),asp:this.asp,keep:Math.exp(-dt/.24)});q.flip();into(q.a);add();use(BURN.beam,{W:this.x,res:[q.w,q.h],size:this.z,wid:Math.max(2,q.h/210),hot:dt*60*(.30+.35*S.loud*S.mi+1.9*Math.min(1,S.kick+S.snap)**1.5+.25*S.tick)});gl.drawArrays(gl.TRIANGLE_STRIP,0,1020*1)}
  draw(){pass(BURN.look,null,{Q:this.q.a,hit:Math.min(1,S.kick+S.snap)})}}
 
-// Reactor: glowing liquid in a chamber. A ring of jets fires outward, each one listening to its own part of the song, and the liquid does the rest.
-const REA={look:full(`uniform sampler2D Q;uniform vec4 e;uniform float asp;void main(){vec2 d=1.5/vec2(textureSize(Q,0));vec2 q=soft(Q,uv).xy;float v=q.x,gx=soft(Q,uv+vec2(d.x,0)).x-soft(Q,uv-vec2(d.x,0)).x,gy=soft(Q,uv+vec2(0,d.y)).x-soft(Q,uv-vec2(0,d.y)).x;vec3 n=normalize(vec3(-gx,-gy,.22+.1*v));float l=max(0.,dot(n,normalize(vec3(-.5,.7,.55)))),sp=pow(max(0.,dot(n,normalize(vec3(-.3,.5,.9)))),30.);float x=1.-exp(-v*1.5),ed=1.-exp(-length(vec2(gx,gy))*7./(v+.12)),fresh=smoothstep(.75,1.,x);vec3 c=c1*.10+c1*.8*smoothstep(0.,.4,x)*(.2+.6*l)+c2*ed*smoothstep(.02,.35,x)*(.08+.62*l)*(.55+.9*e.y)+mix(c2,c3,smoothstep(.2,1.4,q.y))*(1.-exp(-q.y*2.2))*(.45+1.3*l)+c3*sp*smoothstep(.1,.5,x)*.5;vec2 p=(uv-.5)*vec2(asp,1.);c+=c2*.10*exp(-dot(p,p)*10.)*(.4+e.x);o=vec4(fin(c),1);}`)};
-class Reactor{constructor(w,h){this.f=new Fluid(w,h);this.a=0}
+// Reactor: five cores sharing one chamber of glowing liquid. The big one in the middle fires on the bass, and the four around it
+// each listen to a higher part of the song. Their blasts meet, push against each other and mix.
+// CORES: where each sits, how big its ring is, how many jets it has, and the first and last pitch it hears (of 64).
+const CORES=[[.5,.5,.105,16,0,13],[.19,.73,.052,12,14,25],[.81,.27,.052,12,26,38],[.81,.73,.052,12,39,50],[.19,.27,.052,12,51,62]];
+const REA={look:full(`uniform sampler2D Q;uniform vec4 e,C[5];uniform float asp;void main(){vec2 d=1.5/vec2(textureSize(Q,0));vec2 q=soft(Q,uv).xy;float v=q.x,gx=soft(Q,uv+vec2(d.x,0)).x-soft(Q,uv-vec2(d.x,0)).x,gy=soft(Q,uv+vec2(0,d.y)).x-soft(Q,uv-vec2(0,d.y)).x;vec3 n=normalize(vec3(-gx,-gy,.22+.1*v));float l=max(0.,dot(n,normalize(vec3(-.5,.7,.55)))),sp=pow(max(0.,dot(n,normalize(vec3(-.3,.5,.9)))),30.);float x=1.-exp(-v*1.5),ed=1.-exp(-length(vec2(gx,gy))*7./(v+.12)),fresh=smoothstep(.75,1.,x);vec3 c=c1*.10+c1*.8*smoothstep(0.,.4,x)*(.2+.6*l)+c2*ed*smoothstep(.02,.35,x)*(.08+.62*l)*(.55+.9*e.y)+mix(c2,c3,smoothstep(.2,1.4,q.y))*(1.-exp(-q.y*2.2))*(.45+1.3*l)+c3*sp*smoothstep(.1,.5,x)*.5;vec2 p=(uv-.5)*vec2(asp,1.);for(int i=0;i<5;i++){vec2 w=(uv-C[i].xy)*vec2(asp,1.);float m=length(w)/C[i].z;c+=c2*(.04+.5*C[i].w)*exp(-m*m*1.6)+c2*(.05+.30*C[i].w)*exp(-pow((m-.72)*9.,2.));}o=vec4(fin(c),1);}`)};
+class Reactor{constructor(w,h){this.f=new Fluid(w,h);this.a=0;this.C=new Float32Array(20)}
  drop(){this.f.drop()}
- step(dt){const f=this.f,n=40;this.a+=dt*(.12+.35*S.mi);for(let i=0;i<n;i++){const m=[0,2,1,3][i%4],b=2+m*12+(i%3)*2,k=b|0,fr=b-k,h=S.hit[k]*(1-fr)+S.hit[k+1]*fr,L=S.band[k]*(1-fr)+S.band[k+1]*fr,a=-Math.PI/2+(i+.5)/n*2*Math.PI+this.a*.5,c=Math.cos(a),s=Math.sin(a),low=1-m/4,jag=.55+.45*Math.sin(i*2.399+this.a*3),r=.12;
-   f.P.set([.5+c*r/f.asp,.5+s*r,.020+.016*low,0],i*4);const F=dt*jag*(h*(170+190*low)+L*3),out=dt*(h*20+L*.8)+dt*(1-S.loud)*.35;f.V.set([F*(c-s*.8),F*(s+c*.8),0,0],i*4);f.Q.set([out,dt*h*34,0,0],i*4)}
+ step(dt){const f=this.f;let n=0;this.a+=dt*(.12+.35*S.mi);CORES.forEach(([x,y,r,jets,from,to],k)=>{
+   // A tall window has less room at the sides, so the outer cores move up and down instead.
+   if(f.asp<1&&k){x=.5+(x-.5)*.75;y=.5+(y-.5)*1.25}
+   const big=k?0:1,turn=(k%2?-1:1);let top=0;
+   for(let i=0;i<jets;i++){const b=from+(i*5%jets)/(jets-1)*(to-from),j=b|0,fr=b-j,h=S.hit[j]*(1-fr)+S.hit[j+1]*fr,L=S.band[j]*(1-fr)+S.band[j+1]*fr,a=(i+.5)/jets*2*Math.PI+turn*this.a*(.5+.12*k),c=Math.cos(a),s=Math.sin(a),jag=.6+.4*Math.sin(i*2.399+this.a*3+k);top=Math.max(top,h);
+    // Each jet pushes outward and a little sideways, so every core spins, neighbours in opposite directions.
+    const F=dt*jag*(h*(big?330:235)+L*3),out=dt*(h*(big?20:17)+L*.7)+dt*(1-S.loud)*(big?.35:.5);
+    f.P.set([x+c*r/f.asp,y+s*r,big?.030:.017,0],n*4);f.V.set([F*(c-turn*s*.8),F*(s+turn*c*.8),0,0],n*4);f.Q.set([out,dt*h*(big?34:38),0,0],n*4);n++}
+   this.C.set([x,y,r,Math.min(1,top)],k*4)});
   f.step(dt,n,{drag:3.4,fade:.34,cool:.085,eps:20})}
- draw(){pass(REA.look,null,{Q:this.f.q.a,e:[S.lo,Math.min(1,S.kick+S.snap),0,0],asp:this.f.asp})}}
+ draw(){pass(REA.look,null,{Q:this.f.q.a,e:[S.lo,Math.min(1,S.kick+S.snap),0,0],asp:this.f.asp,'C[0]':this.C})}}
 
-// Plume: ink rising through still water. Thick ink is black, and it thins out to the chosen color. Bass blows up the middle, higher notes rise toward the sides.
-const PLU={look:full(`uniform sampler2D Q;void main(){vec2 d=1.5/vec2(textureSize(Q,0));vec2 q=soft(Q,uv).xy;float v=q.x*.55+q.y*1.5;float g=soft(Q,uv+d).x-soft(Q,uv-d).x;vec3 paper=vec3(.925,.918,.905)*(1.-.12*dot(uv-.5,uv-.5)*2.);vec3 tone=c2/max(max(c2.r,c2.g),max(c2.b,.01));vec3 ink=exp(-v*4.7*(1.25-.5*tone)*(1.+g*1.4));vec3 c=paper*ink+vec3(.030,.036,.055);o=vec4(c+(hash(gl_FragCoord.xy+fract(t))-.5)/120.,1);}`)};
+// Plume: glowing smoke rising in the dark. Bass blows up the middle, higher notes rise toward the sides.
+// Fresh smoke burns brightest, then cools to the chosen color and thins out into black.
+const PLU={look:full(`uniform sampler2D Q;uniform float hit;void main(){vec2 d=1.5/vec2(textureSize(Q,0));vec2 q=soft(Q,uv).xy;float v=q.x*.55+q.y*.5;
+ vec2 g=vec2(soft(Q,uv+vec2(d.x,0)).x-soft(Q,uv-vec2(d.x,0)).x,soft(Q,uv+vec2(0,d.y)).x-soft(Q,uv-vec2(0,d.y)).x);
+ float l=dot(normalize(vec3(-g,.10+.10*v)),normalize(vec3(-.45,.65,.6)))*.5+.5,edge=1.-exp(-length(g)*5./(v+.15)),x=1.-exp(-v*4.6),hot=1.-exp(-q.y*1.5);
+ vec3 c=mix(c1*2.6,c2,smoothstep(0.,.75,x))*x*(.16+1.0*l*l+.75*edge)*(.8+.5*hit)+mix(c2,c3,smoothstep(.15,.95,hot))*hot*(.40+1.3*l);o=vec4(fin(c),1);}`)};
 class Plume{constructor(w,h){this.f=new Fluid(w,h)}
  drop(){this.f.drop()}
- step(dt){const f=this.f,n=33;for(let i=0;i<n;i++){const m=Math.abs(i-16),b=2+m*3.6,k=b|0,fr=b-k,h=S.hit[k]*(1-fr)+S.hit[Math.min(63,k+1)]*fr,L=S.band[k]*(1-fr)+S.band[Math.min(63,k+1)]*fr,x=.5+(i-16)/16*.43,low=1-m/16;f.P.set([x,.045,.013+.020*low,0],i*4);const F=dt*(h*(150+150*low)+L*4);f.V.set([F*.10*Math.sin(S.t*1.3+i*2.1),F,0,0],i*4);f.Q.set([dt*(h*13+L*.8)+dt*(1-S.loud)*.5*(m<3),dt*h*42,0,0],i*4)}
-  f.step(dt,n,{drag:2.3,fade:.6,cool:.10,eps:15,lift:.5})}
- draw(){pass(PLU.look,null,{Q:this.f.q.a})}}
+ step(dt){const f=this.f,n=33;for(let i=0;i<n;i++){const m=Math.abs(i-16),b=2+m*3.6,k=b|0,fr=b-k,h=S.hit[k]*(1-fr)+S.hit[Math.min(63,k+1)]*fr,L=S.band[k]*(1-fr)+S.band[Math.min(63,k+1)]*fr,x=.5+(i-16)/16*.43,low=1-m/16;f.P.set([x,.045,.013+.020*low,0],i*4);const F=dt*(h*(150+150*low)+L*4);f.V.set([F*.10*Math.sin(S.t*1.3+i*2.1),F,0,0],i*4);f.Q.set([dt*(h*13+L*.8)+dt*(1-S.loud)*1.6*(m<4),dt*h*42,0,0],i*4)}
+  f.step(dt,n,{drag:2.3,fade:.95,cool:.13,eps:15,lift:.5})}
+ draw(){pass(PLU.look,null,{Q:this.f.q.a,hit:Math.min(1,S.kick+S.snap)})}}
 const KIND={sail:Sail,harp:Harp,burn:Burn,reactor:Reactor,plume:Plume};let live=null;
 // One frame. L and R are the last 2,048 samples on each side, on is whether anything is playing, and colors are dark, main, bright.
 function draw(name,{dt,L,R,on,rate,sens,colors,w,h}){
