@@ -1,5 +1,10 @@
 # Changes
 
+## 2.14.1
+- A visualizer behind the library keeps its idle motion when the music is paused, and before the first song. It used to disappear.
+- Covers fills the whole window. The sidebar is gone: its pages, the color ring and the sync status are in a slim bar at the top.
+- The first song you play no longer waits for that visualizer to load.
+
 ## 2.14.0
 - Customize layout, in the three-dot menu, is a new page for choosing how the library looks.
 - Covers: a second layout. The library opens as a wall of album covers, and a project shows its cover large beside the song names, without waveforms, BPM or key.

@@ -163,6 +163,8 @@ function renderShelf() {
     if (layout === 'covers') { const b = el('button', { className: 'proj', onclick: pick('home'), textContent: 'All projects' }); b.setAttribute('aria-current', view === 'home' && !query); kids.push(b); }
     kids.push(all);
     for (const [g, ps] of grouped()) {
+      // The covers layout has no sidebar. Its top bar shows the pages only, because the covers already are the project list.
+      if (layout === 'covers') break;
       if (g) kids.push(el('h2', { textContent: g }));
       for (const p of ps) {
         const b = el('button', { className: 'proj', onclick: pick(p.slug), oncontextmenu: e => queueView.open(e, queueView.project(p)), title: p.title }, el('span', { textContent: p.title }), p.tracks.some(isFresh) ? dot() : null);
@@ -183,7 +185,7 @@ function note(p, t) {
 // The wall of covers. It is only rebuilt when something on it changed, so a sync in progress doesn't make the pictures blink.
 function homePage(box) {
   const key = JSON.stringify(lib.projects.map(p => [p.slug, p.title, p.artist, p.cover, p.color, p.folder, p.gone, p.tracks.length, p.tracks.some(isFresh)])); if (box.firstChild?._key === key) return markTiles();
-  const kids = [el('h1', { className: 'top', textContent: 'Projects' })]; kids[0]._key = key;
+  const kids = [];
   for (const [g, ps] of grouped()) {
     if (g) kids.push(el('h2', { className: 'group', textContent: g }));
     kids.push(el('div', { className: 'grid' }, ...ps.map(p => {
@@ -192,7 +194,7 @@ function homePage(box) {
       b.dataset.slug = p.slug; return b;
     })));
   }
-  box.replaceChildren(...kids); markTiles();
+  kids[0]._key = key; box.replaceChildren(...kids); markTiles();
 }
 // Color the name of the project that is playing.
 function markTiles() { document.querySelectorAll('.tile').forEach(b => b.classList.toggle('on', now?.p.slug === b.dataset.slug)); }

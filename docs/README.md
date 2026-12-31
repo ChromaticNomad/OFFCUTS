@@ -56,7 +56,7 @@ Open it from the three-dot menu.
 
 ![The Customize layout page](images/customize.png)
 
-**Covers** turns the library into a wall of album covers. A project shows its cover beside the song names, without waveforms, BPM or key. **Default** brings those back.
+**Covers** turns the library into a wall of album covers. A project shows its cover beside the song names, without waveforms, BPM or key. There is no sidebar, so the covers fill the window. **All projects** at the top returns to them. **Default** brings those back.
 
 | Library | Project |
 |---|---|
@@ -66,7 +66,7 @@ Open it from the three-dot menu.
 
 ![A background, chosen from the color menu](images/background.png)
 
-**Visualizers** can also move behind the library while music plays. They take the place of your background, and stop when the music pauses or the window is minimized.
+**Visualizers** can also move behind the library. They follow the music, idle when it's paused, take the place of your background, and stop when the window is minimized.
 
 ![A visualizer behind the library](images/visualizer-behind.png)
 

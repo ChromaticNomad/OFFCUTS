@@ -30,8 +30,9 @@ const A = { bands: new Float32Array(BANDS), L: new Float32Array(2048), R: new Fl
 // Recent averages, used for automatic gain and for spotting hits.
 const ref = { peak: 0.5, k: 0, s: 0, lastK: 0, lastS: 0 };
 // Build the audio engine the first time it is needed.
-function setup() {
-  if (ctx) { ctx.resume(); return; }
+// asleep: get everything ready but leave the speakers alone. Nothing sounds until the next call wakes it.
+function setup(asleep) {
+  if (ctx) { if (!asleep) ctx.resume(); return; }
   ctx = new AudioContext({ latencyHint: 'playback' });
   if (sink) ctx.setSinkId(sink).catch(() => {}); // Stay on the chosen output once visuals take over the sound.
   // Upmix so that mono sources still feed both sides.
@@ -47,7 +48,7 @@ function setup() {
   // Space the bands the way we hear: each covers the same musical distance, from 32 Hz to 16 kHz.
   const top = Math.min(16000, ctx.sampleRate * 0.45), hz = ctx.sampleRate / mono.fftSize;
   bins = Array.from({ length: BANDS + 1 }, (_, i) => 32 * (top / 32) ** (i / BANDS) / hz);
-  ctx.resume();
+  asleep ? ctx.suspend() : ctx.resume();
 }
 /* Source: 'app' is this player, 'system' is everything the computer plays, anything else is an input's device id.
    Outside sources are only analysed. They are never recorded or played back. */
@@ -572,23 +573,26 @@ function frame(t) {
 // Show the controls and cursor, then hide them after 2.6 seconds without movement.
 // While the three-dot menu is open they stay put.
 function stir() { document.body.classList.remove('still'); clearTimeout(wake); wake = setTimeout(() => { if (open && ($('menu').matches(':popover-open') || tune.matches(':popover-open') || window.notesView?.writing || window.notesView?.isOpen)) return stir(); if (open && !studying(scene) && !$('vizBar').matches(':focus-within:has(:focus-visible)')) document.body.classList.add('still'); }, 2600); }
-/* Behind the library: the same scenes, drawn under the main layout while a song plays. The stage moves behind the page instead
-   of over it. It fades away when the music pauses, and stops completely when the window is minimized or the visuals are open.
+/* Behind the library: the same scenes, drawn under the main layout. The stage moves behind the page instead of over it.
+   With no music it keeps its idle motion. It only stops when the window is minimized or the visuals are open.
    backOn: the choice on the Customize layout page. under: it is running now. awake: the window is not minimized. */
-let under = false, backOn = store.get('vizBehind', false), backName = store.get('vizBack', 'sail'), awake = true, rest = 0;
+let under = false, backOn = store.get('vizBehind', false), backName = store.get('vizBack', 'sail'), awake = true;
 if (!SCENES[backName] || studying(backName)) backName = 'sail';
 function behind() {
-  clearTimeout(rest); const want = backOn && awake && !open && !audio.paused;
-  if (want && !under) {
-    under = true; sharp = 1; if (source !== 'app' || !tap) plug('app', false); else setup();
-    stage.hidden = false; stage.classList.add('behind'); document.body.classList.add('moving'); mount(backName); last = performance.now(); raf = requestAnimationFrame(frame);
+  const want = backOn && awake && !open; if (!want) return leave();
+  // Here it always follows this player. The sound engine stays asleep until a song plays.
+  source = 'app'; if (audio.paused) setup(true); else if (!tap) plug('app', false); else setup();
+  if (!under) {
+    under = true; sharp = 1; stage.hidden = false; stage.classList.add('behind'); document.body.classList.add('moving'); mount(backName); last = performance.now(); raf = requestAnimationFrame(frame);
+    stage.offsetWidth; stage.classList.add('lit'); // Fade in.
   }
-  if (under) { stage.offsetWidth; stage.classList.toggle('lit', want); if (!want) awake && backOn ? rest = setTimeout(leave, 1300) : leave(); }
 }
 // Stop drawing behind the library.
-function leave() { clearTimeout(rest); if (!under) return; under = false; cancelAnimationFrame(raf); kit?.free(); stage.hidden = true; stage.classList.remove('behind', 'lit'); document.body.classList.remove('moving'); }
+function leave() { if (!under) return; under = false; cancelAnimationFrame(raf); kit?.free(); stage.hidden = true; stage.classList.remove('behind', 'lit'); document.body.classList.remove('moving'); }
 function setBehind(on, name = backName) { backOn = on; store.set('vizBehind', on); if (name !== backName) { backName = name; store.set('vizBack', name); if (under) mount(name); } behind(); }
-audio.addEventListener('play', behind); audio.addEventListener('pause', behind);
+audio.addEventListener('play', behind);
+// At launch, let the library appear first. Being ready before the first song also means that the song doesn't have to wait.
+addEventListener('load', () => setTimeout(behind, 400));
 api.onShown(v => { awake = v; behind(); });
 // Open the visuals.
 function show() {

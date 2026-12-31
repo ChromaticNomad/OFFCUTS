@@ -106,6 +106,13 @@ main { position: relative; min-height: 0; }
 .big { display: grid; grid-template-columns: minmax(220px, 400px) minmax(0, 1fr); gap: 40px; padding: 12px 8px 0; } .side { position: sticky; top: 0; align-self: start; } .side .art { width: 100%; height: auto; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; } .side .art > * { border-radius: 0; }
 .side h1 { margin-top: 20px; font-size: 32px; line-height: 1.08; font-weight: 700; letter-spacing: -.03em; overflow-wrap: anywhere; text-wrap: balance; } .side p { margin-top: 6px; color: var(--dim); }
 .songs { padding-top: 48px; } .songs .row { gap: 16px; min-height: 48px; border: 0; border-radius: 8px; contain-intrinsic-height: 48px; } .songs .row.on { background: color-mix(in srgb, var(--ink) 7%, transparent); } .no { flex: none; width: 24px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; } .on .no { color: var(--tint); }
+/* Without a sidebar, the covers layout fills the window. The same element becomes a slim bar across the top. */
+.covers { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; } .covers #side { display: flex; flex-direction: row; align-items: center; gap: 28px; min-height: 84px; padding: 32px 140px 0 32px; } .covers #word { flex: none; padding: 0; }
+.covers:has(#search:focus, #search:not(:placeholder-shown)) #foot { visibility: hidden; }
+.covers #shelf { flex: none; display: flex; align-items: center; gap: 4px; padding: 0; overflow: visible; } .covers .proj { width: auto; padding: 0 10px; white-space: nowrap; } .covers .proj.has { gap: 8px; } .covers .proj b { margin-left: 0; }
+.covers #foot { display: flex; align-items: center; gap: 16px; min-width: 0; margin-left: auto; padding: 0; } .covers #status { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .covers #updateReady { margin: 0; white-space: nowrap; } .covers #ringName { display: none; } .covers #ring { flex: none; width: 36px; justify-content: center; } .covers #colors { inset: 80px 104px auto auto; }
+.covers main { position: static; } .covers #tools { position: fixed; } .covers #back { display: none; } .covers #list { padding: 12px 32px 32px 24px; } .covers .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.covers .big { grid-template-columns: min(44%, max(240px, 100vh - 320px)) minmax(0, 1fr); padding-top: 8px; } .covers .songs { padding-top: 0; }
 /* The page itself */
 #custom { max-width: 780px; } #custom h2 { margin: 0 0 12px 8px; font-size: 17px; font-weight: 600; } .opts, .bg, .seg, .vrow, .vizHelp { margin-left: 8px; }
 .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 236px)); gap: 20px; margin-bottom: 28px; } .opts b { display: block; margin-top: 10px; font-weight: 600; } .opts small { font-size: 13.5px; color: var(--dim); }
@@ -192,6 +199,7 @@ main { position: relative; min-height: 0; }
   body:not(.browse) #back { display: block; }
   #list { padding: 84px 20px 24px 12px; } .art { width: 104px; height: 104px; } .head h1, .head h1.long { font-size: 30px; } .head > div:last-child { padding-right: 0; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 22px 16px; } .big { grid-template-columns: minmax(0, 1fr); gap: 8px; } .side { position: static; } .side .art { width: min(280px, 100%); } .songs { padding-top: 12px; } .opts { gap: 14px; } .bg { flex-wrap: wrap; }
+  .covers #side { gap: 8px; padding-left: 14px; padding-right: 100px; } .covers #word, .covers #status { display: none; } body.covers #back { display: none; } .covers .proj { padding: 0 8px; } .covers #list { padding: 12px 14px 24px 6px; } .covers .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } .covers .big { grid-template-columns: minmax(0, 1fr); } .covers #tools { right: 14px; }
   .finds li { grid-template-columns: 1fr auto; } .finds p { grid-column: 1 / -1; } .tone { gap: 4px; font-size: 13px; } #study { inset: 150px 0 0; } #study table { display: block; overflow-x: auto; }
   .row { gap: 16px; } .row canvas { flex-basis: 110px; } #deck { flex-wrap: wrap; gap: 8px 16px; padding: 10px 16px 12px; } #wave { order: 5; flex: 1 0 100%; } #now { flex: 1; }
 }
