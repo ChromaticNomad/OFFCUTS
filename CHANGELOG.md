@@ -1,5 +1,11 @@
 # Changes
 
+## 2.14.0
+- Customize layout, in the three-dot menu, is a new page for choosing how the library looks.
+- Covers: a second layout. The library opens as a wall of album covers, and a project shows its cover large beside the song names, without waveforms, BPM or key.
+- Your own background: an image, a GIF or a video behind the whole app. Videos play their first 30 seconds on a loop, with no sound. Bright pictures are darkened by themselves, and a slider changes it. It is also in the color menu, under Your own color.
+- Visualizers can run behind the library while music plays. They stop when the music pauses or the window is minimized.
+
 ## 2.13.1
 - Fixed: the volume slider in the three-dot menu could drag the window instead of moving. Only the strip at the very top of the window moves it now.
 

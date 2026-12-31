@@ -82,7 +82,7 @@ function setTheme(name) {
   document.getElementById('ringName').textContent = name; document.getElementById('ring').setAttribute('aria-label', `Outline color, now ${name}`);
   document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === name));
   // Recolor the window buttons and redraw the waveforms.
-  window.offcuts.chrome(bg, dim); window.dispatchEvent(new Event('themechange'));
+  window.offcuts.chrome(bg, dim, document.body.classList.contains('walled')); window.dispatchEvent(new Event('themechange'));
 }
 // Build the color menu, one button per theme.
 for (const n of ['Match', ...Object.keys(THEMES)]) {

@@ -16,6 +16,10 @@ const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)
 // full: the whole library. lib, above, leaves out deleted songs and projects while hideGone is on, so everything that lists songs follows it.
 let full = lib, hideGone = store.get('hideGone', false);
 let shuffle = store.get('shuffle', false), repeat = store.get('repeat', 'off');
+// layout: 'default' lists songs with their waveform, BPM and key. 'covers' shows album covers and song names. ui/layout.js changes it.
+// Besides projects, view can be one of these pages. 'home', the wall of covers, only exists in the covers layout.
+let layout = store.get('layout', 'default');
+const isPage = v => v === 'all' || v === 'new' || v === 'layout' || (v === 'home' && layout === 'covers'), homeOf = () => layout === 'covers' ? 'home' : 'all';
 
 // Build an element with its properties and children. Text is always set as text, never as HTML, so a title cannot run code.
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
@@ -101,16 +105,18 @@ function dayOf(ms) {
 }
 // The line under the heading.
 function newLine() { const left = freshRows(false), day = left.length && dayOf(Math.min(...left.map(x => x.at))); return left.length ? `${count(left.length, 'change')} ${day === 'today' ? 'today' : `since ${day}`}` : "You've heard everything new"; }
+// A small cover, for lists that mix projects.
+function mini(p) { const n = el('span', { className: 'mini' }, p.cover ? el('img', { src: coverUrl(p), alt: '', draggable: false }) : null); if (p.color) n.style.background = p.color; return n; }
 function newPage() {
   const items = freshRows(), songs = items.filter(x => x.t), n = freshRows(false).length;
   const kids = [el('div', { className: 'head' }, el('div', {}, el('h1', { textContent: 'New music' }), el('p', { textContent: newLine() })))];
   for (const x of items) {
-    const { p, t } = x, pic = el('span', { className: 'mini' }, p.cover ? el('img', { src: coverUrl(p), alt: '', draggable: false }) : null); if (p.color) pic.style.background = p.color;
+    const { p, t } = x, pic = mini(p);
     // A whole project opens. A song plays, and the rest of the new songs follow it.
     if (!t) { kids.push(el('button', { className: 'row fresh', onclick: () => openView(p.slug), oncontextmenu: e => queueView.open(e, queueView.project(p)) }, pic, el('span', { className: 'name' }, el('b', {}, p.title, x.n ? dot() : null), el('small', { textContent: `${p.artist ? p.artist + ', ' : ''}${count(p.tracks.length, 'song')}` })), el('span', { className: 'kind', textContent: 'New project' }))); continue; }
     const cv = el('canvas'), i = songs.indexOf(x); cv._wave = t.wave; cv.dataset.id = id(p, t);
     const r = el('button', { className: 'row fresh' + (now?.id === cv.dataset.id ? ' on' : ''), draggable: t.saved, title: clock(t.duration) + (t.saved ? '. Drag into your DAW.' : ''), onclick: () => start(songs, i), oncontextmenu: e => queueView.open(e, queueView.song(x, { rows: songs, i })), ondragstart: e => { e.preventDefault(); api.drag(p.slug, t.id); } },
-      pic, el('span', { className: 'name' }, el('b', {}, t.title, isFresh(t) ? dot() : null), el('small', { textContent: [p.title, t.version].filter(Boolean).join(', ') })), cv, el('span', { className: 'kind', textContent: x.kind === 'version' ? 'New version' : 'New song' }));
+      pic, el('span', { className: 'name' }, el('b', {}, t.title, isFresh(t) ? dot() : null), el('small', { textContent: [p.title, t.version].filter(Boolean).join(', ') })), layout === 'covers' ? null : cv, el('span', { className: 'kind', textContent: x.kind === 'version' ? 'New version' : 'New song' }));
     r.dataset.id = cv.dataset.id; kids.push(r); seen.observe(cv);
   }
   if (n) kids.push(el('button', { className: 'quiet heard', textContent: 'Mark all as heard', onclick: allHeard }));
@@ -137,7 +143,13 @@ function greet() {
 }
 
 // Show a project, 'new' or 'all'. This also clears the search.
-function openView(v) { if (v !== view) kept.clear(); view = v === 'all' || v === 'new' || lib.projects.some(p => p.slug === v) ? v : 'all'; query = $('search').value = ''; document.body.classList.remove('browse'); if (view !== 'new') store.set('view', view); $('list').scrollTop = 0; render(); }
+function openView(v) { if (v !== view) kept.clear(); view = isPage(v) || lib.projects.some(p => p.slug === v) ? v : homeOf(); query = $('search').value = ''; document.body.classList.remove('browse'); if (view !== 'new' && view !== 'layout') store.set('view', view); $('list').scrollTop = 0; render(); }
+// Projects by [untitled] folder. Projects without a folder come first.
+function grouped() {
+  const groups = new Map();
+  for (const p of lib.projects) { const g = p.gone ? 'No longer in your [untitled] library' : p.folder; groups.has(g) ? groups.get(g).push(p) : groups.set(g, [p]); }
+  return [...groups].sort((a, b) => (a[0] !== '') - (b[0] !== ''));
+}
 // Draw the project list, keeping its scroll position.
 function renderShelf() {
   const top = $('shelf').scrollTop, kids = [];
@@ -148,11 +160,9 @@ function renderShelf() {
     // New music sits first, and only while there is some. It stays while its page is open.
     const n = freshRows(false).length;
     if (n || view === 'new') { const b = el('button', { className: 'proj has', onclick: pick('new') }, el('span', { textContent: 'New music' }), n ? el('b', { textContent: n }) : null); b.setAttribute('aria-current', view === 'new' && !query); kids.push(b); }
+    if (layout === 'covers') { const b = el('button', { className: 'proj', onclick: pick('home'), textContent: 'All projects' }); b.setAttribute('aria-current', view === 'home' && !query); kids.push(b); }
     kids.push(all);
-    // Group by [untitled] folder. Projects without a folder come first.
-    const groups = new Map();
-    for (const p of lib.projects) { const g = p.gone ? 'No longer in your [untitled] library' : p.folder; groups.has(g) ? groups.get(g).push(p) : groups.set(g, [p]); }
-    for (const [g, ps] of [...groups].sort((a, b) => (a[0] !== '') - (b[0] !== ''))) {
+    for (const [g, ps] of grouped()) {
       if (g) kids.push(el('h2', { textContent: g }));
       for (const p of ps) {
         const b = el('button', { className: 'proj', onclick: pick(p.slug), oncontextmenu: e => queueView.open(e, queueView.project(p)), title: p.title }, el('span', { textContent: p.title }), p.tracks.some(isFresh) ? dot() : null);
@@ -170,27 +180,51 @@ function note(p, t) {
   if (!t.saved) return 'Waiting to download';
   return '';
 }
+// The wall of covers. It is only rebuilt when something on it changed, so a sync in progress doesn't make the pictures blink.
+function homePage(box) {
+  const key = JSON.stringify(lib.projects.map(p => [p.slug, p.title, p.artist, p.cover, p.color, p.folder, p.gone, p.tracks.length, p.tracks.some(isFresh)])); if (box.firstChild?._key === key) return markTiles();
+  const kids = [el('h1', { className: 'top', textContent: 'Projects' })]; kids[0]._key = key;
+  for (const [g, ps] of grouped()) {
+    if (g) kids.push(el('h2', { className: 'group', textContent: g }));
+    kids.push(el('div', { className: 'grid' }, ...ps.map(p => {
+      const pic = el('span', { className: 'cover' }, p.cover ? el('img', { src: coverUrl(p), alt: '', loading: 'lazy', decoding: 'async', draggable: false }) : null); if (p.color) pic.style.background = p.color;
+      const b = el('button', { className: 'tile', title: p.title, onclick: () => openView(p.slug), oncontextmenu: e => queueView.open(e, queueView.project(p)) }, pic, el('b', {}, p.title, p.tracks.some(isFresh) ? dot() : null), el('small', { textContent: `${p.artist ? p.artist + ', ' : ''}${count(p.tracks.length, 'track')}` }));
+      b.dataset.slug = p.slug; return b;
+    })));
+  }
+  box.replaceChildren(...kids); markTiles();
+}
+// Color the name of the project that is playing.
+function markTiles() { document.querySelectorAll('.tile').forEach(b => b.classList.toggle('on', now?.p.slug === b.dataset.slug)); }
 // Draw the main list, keeping its scroll position.
 function renderList() {
-  const box = $('list'), top = box.scrollTop, kids = []; seen.disconnect();
+  const box = $('list'), top = box.scrollTop, kids = [];
+  // The Customize layout page looks after itself. Redrawing it could pull a slider out from under the pointer.
+  if (view === 'layout' && !query.trim()) { layoutView.page(box); return; }
+  seen.disconnect();
   if (!lib.projects.length) { box.replaceChildren(empty()); return; }
   if (view === 'new' && !query.trim()) { box.replaceChildren(...newPage()); box.scrollTop = top; return; }
-  const rows = shown(), q = query.trim(), p = !q && lib.projects.find(x => x.slug === view);
+  if (view === 'home' && !query.trim()) { homePage(box); box.scrollTop = top; return; }
+  const rows = shown(), q = query.trim(), covers = layout === 'covers', p = !q && lib.projects.find(x => x.slug === view);
   const total = rows.reduce((s, x) => s + x.t.duration, 0), text = `${count(rows.length, 'track')}, ${clock(total)}`;
   // The heading: cover, title, then artist and totals.
-  kids.push(el('div', { className: 'head' }, p ? art(p) : null, el('div', {}, el('h1', { className: (p ? p.title : q).length > 26 ? 'long' : '', textContent: q ? `Results for “${q}”` : p ? p.title : 'All tracks' }), el('p', { textContent: p && p.artist ? `${p.artist}, ${text}` : text }))));
+  if (covers && p) kids.push(el('div', { className: 'side' }, art(p), el('h1', { textContent: p.title }), el('p', { textContent: p.artist ? `${p.artist}, ${text}` : text })));
+  else kids.push(el('div', { className: 'head' }, p ? art(p) : null, el('div', {}, el('h1', { className: (p ? p.title : q).length > 26 ? 'long' : '', textContent: q ? `Results for “${q}”` : p ? p.title : 'All tracks' }), el('p', { textContent: p && p.artist ? `${p.artist}, ${text}` : text }))));
   if (!rows.length) kids.push(el('p', { textContent: q ? 'Nothing matches. Try part of a title or an artist name.' : 'This project has no tracks yet.' }));
-  // One row per track: name, waveform, BPM and key.
+  // One row per track: name, waveform, BPM and key. The covers layout leaves out the last three.
   rows.forEach((x, i) => {
     const { p: pr, t } = x, sub = [note(pr, t), p ? t.artist !== pr.artist && t.artist : pr.title, t.version].filter(Boolean).join(', ');
     const cv = el('canvas'); cv._wave = t.wave; cv.dataset.id = id(pr, t);
     const r = el('button', { className: 'row' + (now?.id === cv.dataset.id ? ' on' : ''), draggable: t.saved, title: clock(t.duration) + (t.saved ? '. Drag into your DAW.' : ''),
       onclick: () => start(rows, i), oncontextmenu: e => queueView.open(e, queueView.song(x, { rows, i })), ondragstart: e => { e.preventDefault(); api.drag(pr.slug, t.id); } },
-      el('span', { className: 'name' }, el('b', {}, t.title, isFresh(t) ? dot() : null), sub ? el('small', { textContent: sub }) : null), cv,
-      el('span', { className: 'nums' }, el('span', { textContent: t.bpm || '', title: 'BPM' }), el('span', { textContent: t.key, title: 'Key' })));
-    r.dataset.id = cv.dataset.id; kids.push(r); seen.observe(cv);
+      covers ? p ? el('span', { className: 'no', textContent: i + 1 }) : mini(pr) : null,
+      el('span', { className: 'name' }, el('b', {}, t.title, isFresh(t) ? dot() : null), sub ? el('small', { textContent: sub }) : null),
+      ...covers ? [] : [cv, el('span', { className: 'nums' }, el('span', { textContent: t.bpm || '', title: 'BPM' }), el('span', { textContent: t.key, title: 'Key' }))]);
+    r.dataset.id = cv.dataset.id; kids.push(r); if (!covers) seen.observe(cv);
   });
-  box.replaceChildren(...kids); box.scrollTop = top;
+  // In the covers layout, a project puts its big cover beside the songs.
+  if (covers && p) box.replaceChildren(el('div', { className: 'big' }, kids[0], el('div', { className: 'songs' }, ...kids.slice(1)))); else box.replaceChildren(...kids);
+  box.scrollTop = top;
 }
 // What to show when there are no projects yet, depending on why.
 function empty() {
@@ -242,7 +276,7 @@ async function load(autoplay = true) {
   now = { id: id(p, t), p, t }; triedStream = !t.saved; if (!queue[pos].added) anchor = now.id; window.queueView?.draw(); window.notesView?.refresh();
   $('deck').hidden = false; $('nowTitle').textContent = t.title; $('nowSub').textContent = t.artist || p.artist || p.title;
   
-  document.querySelectorAll('.row').forEach(r => r.classList.toggle('on', r.dataset.id === now.id));
+  document.querySelectorAll('.row').forEach(r => r.classList.toggle('on', r.dataset.id === now.id)); markTiles();
   document.querySelectorAll('.row canvas').forEach(drawRow);
   // Update Windows' media controls, the visualizer and Match.
   media(p, t, token); window.viz?.track(); follow();
@@ -343,6 +377,7 @@ $('sync').onclick = () => state.phase === 'signedout' ? api.signin() : state.pha
 $('menu').onclick = async e => {
   const a = e.target.dataset.do; if (a || ['sync', 'visualsTop', 'analyzeTop'].includes(e.target.id)) $('menu').hidePopover(); if (!a) return;
   if (a === 'discord') openDiscord(); if (a === 'news') news.open();
+  if (a === 'layout') openView('layout');
   if (a === 'folder') api.reveal(); if (a === 'signout') { window.viz?.close(); api.signout(); }
   if (a === 'move') { const r = await api.chooseFolder(); if (r?.error) { $('status').textContent = r.error; $('status').hidden = false; } }
 };
@@ -357,6 +392,8 @@ document.onkeydown = e => {
   if ((e.ctrlKey && e.key === 'f') || (e.key === '/' && !typing)) { e.preventDefault(); $('search').select(); return; }
   if (typing) { if (e.key === 'Escape') { query = e.target.value = ''; e.target.blur(); render(); } return; }
   if (e.key.toLowerCase() === 'n' && now && e.target.tagName !== 'SELECT' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); notesView.write(now); return; }
+  // Sliders, lists and buttons on the Customize layout page keep their own keys.
+  if (e.target.closest('#custom') && (e.key === ' ' || e.target.matches('input, select'))) return;
   if (window.viz?.key(e)) { e.preventDefault(); return; }
   if (e.key === ' ' && now) { e.preventDefault(); toggle(); }
   if (e.target === $('vol') || !now) return;
@@ -364,7 +401,7 @@ document.onkeydown = e => {
   if (e.key === 'ArrowLeft') { e.preventDefault(); e.ctrlKey ? step(-1) : seekTo(audio.currentTime - 5); }
 };
 // Space on a focused row would also click it; the key handler above already acts.
-document.onkeyup = e => { if (e.key === ' ' && now && e.target !== $('search') && !$('discord').open && !$('news').open) e.preventDefault(); };
+document.onkeyup = e => { if (e.key === ' ' && now && !e.target.closest('#custom') && e.target !== $('search') && !$('discord').open && !$('news').open) e.preventDefault(); };
 
 // Take in a new copy of the library, and keep the open project and the queue pointing at the right things.
 // Deleted means gone from [untitled] but still on this computer. Hiding only changes what is listed. No file is touched.
@@ -375,8 +412,8 @@ function toggleGone() { hideGone = !hideGone; store.set('hideGone', hideGone); s
 $('hideGone').onclick = toggleGone;
 function setLib(v) {
   full = v; lib = tidy(v); showGone(); state = v.state || state;
-  if (view !== 'all' && view !== 'new' && !lib.projects.some(p => p.slug === view)) view = lib.projects.length ? (store.get('view', 'all')) : null;
-  if (view && view !== 'all' && view !== 'new' && !lib.projects.some(p => p.slug === view)) view = 'all';
+  if (!isPage(view) && !lib.projects.some(p => p.slug === view)) view = lib.projects.length ? store.get('view', homeOf()) : null;
+  if (view && !isPage(view) && !lib.projects.some(p => p.slug === view)) view = homeOf();
   // Point the queue at fresh track objects so newly saved files are used.
   // This looks through everything, so a song that was just hidden keeps playing.
   const map = new Map(full.projects.flatMap(p => p.tracks.map(t => [id(p, t), { p, t }])));

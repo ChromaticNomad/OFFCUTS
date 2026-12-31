@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- The user's own background, behind everything. Filled in by layout.js. -->
+<div id="wall" hidden></div>
 <!-- The part of the window that can be dragged -->
 <div id="strip"></div>
 <!-- Left side: projects, sync status and the color ring. app.js fills in the projects. -->
@@ -31,7 +33,9 @@
   <section id="list" aria-label="Tracks"></section>
 </main>
 <!-- Color menu. theme.js adds the buttons. -->
-<div id="colors" popover="auto"><div id="swatches" role="group" aria-label="Outline color"></div><label id="ownRow">Your own color <input id="own" type="color"></label></div>
+<div id="colors" popover="auto"><div id="swatches" role="group" aria-label="Outline color"></div><label id="ownRow">Your own color <input id="own" type="color"></label>
+  <!-- The user's own background. layout.js runs it. -->
+  <div id="backRow"><span>Background</span><button id="backPick" class="quiet"></button><button id="backOff" class="quiet">Remove</button></div><label id="backDim"><span class="fadeName"></span><input type="range" min="0" max="95" class="fade"></label><p id="backNote" role="status" hidden></p></div>
 <!-- Three-dot menu. Items with data-do are handled in app.js. -->
 <div id="menu" popover="auto">
   <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>
@@ -43,6 +47,7 @@
   <hr>
   <button id="analyzeTop">Analyze this song</button>
   <button id="visualsTop">Visuals</button>
+  <button data-do="layout">Customize layout</button>
   <button id="sync">Sync</button>
   <button data-do="discord">Discord status</button>
   <hr>
@@ -137,5 +142,6 @@
 <script src="notes.js"></script>
 <script src="news.js"></script>
 <script src="updates.js"></script>
+<script src="layout.js"></script>
 </body>
 </html>

@@ -50,11 +50,31 @@ Pick an outline color with the ring at the bottom left, or choose **Match** to f
 |---|---|
 | ![Match, following a teal cover](images/match.png) | ![The Aqua preset](images/aqua.png) |
 
+## Customize layout
+
+Open it from the three-dot menu.
+
+![The Customize layout page](images/customize.png)
+
+**Covers** turns the library into a wall of album covers. A project shows its cover beside the song names, without waveforms, BPM or key. **Default** brings those back.
+
+| Library | Project |
+|---|---|
+| ![A wall of album covers](images/covers.png) | ![A project with its cover at full size](images/covers-project.png) |
+
+**Background** puts an image, a GIF or a video behind the whole app. Videos play their first 30 seconds on a loop, with no sound. Bright pictures are darkened by themselves, and the slider changes it. The same choice is in the color menu. Offcuts keeps its own copy on your computer, up to 300 MB.
+
+![A background, chosen from the color menu](images/background.png)
+
+**Visualizers** can also move behind the library while music plays. They take the place of your background, and stop when the music pauses or the window is minimized.
+
+![A visualizer behind the library](images/visualizer-behind.png)
+
 ## Three-dot menu
 
 ![The three-dot menu](images/menu.png)
 
-Volume, output device, shuffle, repeat, hiding songs and projects deleted from [untitled] (the files are kept), sync, Discord status, library folder and updates.
+Volume, output device, shuffle, repeat, layout, hiding songs and projects deleted from [untitled] (the files are kept), sync, Discord status, library folder and updates.
 
 ## Analyze
 

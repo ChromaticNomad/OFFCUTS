@@ -97,11 +97,35 @@ async function startSync() {
 
 // File types to report to the player. Covers are saved as .img whatever their real format.
 const MIME = { mp3: 'audio/mpeg', wav: 'audio/wav', flac: 'audio/flac', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm', img: 'image/jpeg' };
+// The user's own background. A copy is kept with the app's settings, so moving or deleting the original changes nothing.
+// trial: a file that was just picked, until the player window has shown that it opens.
+const BACK = { jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', gif: 'image/gif', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm' };
+const backDir = () => path.join(app.getPath('userData'), 'background'), extOf = f => path.extname(f).slice(1).toLowerCase();
+let trial = null;
+// Delete every copy except one. A file that is still open is left for next time.
+function sweepBack(keep) { try { for (const f of fs.readdirSync(backDir())) if (f !== keep) try { fs.rmSync(path.join(backDir(), f)); } catch {} } catch {} }
+async function background(what, name) {
+  if (what === 'pick') {
+    const list = kind => Object.keys(BACK).filter(e => !kind || BACK[e].startsWith(kind));
+    const r = TEST && process.env.OFFCUTS_TEST_PICK ? { filePaths: [fs.readFileSync(process.env.OFFCUTS_TEST_PICK, 'utf8').trim()] } : await dialog.showOpenDialog(win, { title: 'Choose a background', properties: ['openFile'], filters: [{ name: 'Images, GIFs and videos', extensions: list() }] });
+    const from = !r.canceled && r.filePaths[0]; if (!from) return {};
+    if (!BACK[extOf(from)]) return { error: 'Choose an image, a GIF or a video.' };
+    if (fs.statSync(from).size > 300 * 1048576) return { error: 'That file is over 300 MB. Choose a smaller one.' };
+    trial = `${Date.now()}.${extOf(from)}`;
+    try { fs.mkdirSync(backDir(), { recursive: true }); await fs.promises.copyFile(from, path.join(backDir(), trial)); } catch (e) { log(`background: ${e.message}`); trial = null; return { error: "That file couldn't be copied." }; }
+    return { name: trial, video: BACK[extOf(from)].startsWith('video') };
+  }
+  if (what === 'keep' && name && name === trial) { settings.background = trial; trial = null; saveSettings(); sweepBack(settings.background); }
+  if (what === 'drop') { trial = null; sweepBack(settings.background); }
+  if (what === 'remove') { settings.background = ''; saveSettings(); sweepBack(''); }
+  const b = settings.background; return b && fs.existsSync(path.join(backDir(), b)) ? { name: b, video: (BACK[extOf(b)] || '').startsWith('video') } : {};
+}
 // Temporary links for stream-only tracks, keyed by project and track.
 const streams = new Map();
 // Answers every offcuts:// request:
 //   offcuts://cover/<project>          a saved cover
 //   offcuts://track/<project>/<track>  a saved song
+//   offcuts://back/<name>             the user's own background
 //   offcuts://stream/<project>/<track> a song that may be played but not saved
 async function serve(req) {
   const u = new URL(req.url), [a, b] = u.pathname.slice(1).split('/').map(decodeURIComponent);
@@ -120,10 +144,11 @@ async function serve(req) {
   // Prefer the playable copy when the original is a format the player cannot open, such as AIFF.
   if (u.host === 'track') { const t = lib.find(a, b); rel = t && (t.play || t.file); }
   // resolve() refuses any path outside the library folder.
-  const file = lib.resolve(rel);
+  // A background is served only by the exact name in use, so no other file can be asked for.
+  const back = u.host === 'back' && a && (a === settings.background || a === trial), file = back ? path.join(backDir(), a) : lib.resolve(rel);
   if (!file || !fs.existsSync(file)) return new Response('', { status: 404, headers });
   const size = fs.statSync(file).size;
-  headers['Content-Type'] = MIME[path.extname(file).slice(1).toLowerCase()] || 'application/octet-stream';
+  headers['Content-Type'] = (back && BACK[extOf(file)]) || MIME[path.extname(file).slice(1).toLowerCase()] || 'application/octet-stream';
   // Seeking asks for part of a file with a Range header, for example bytes=1000-1999, bytes=1000- or bytes=-500.
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
   let start = 0, end = size - 1, status = 200;
@@ -191,6 +216,8 @@ app.whenReady().then(() => {
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.on('closed', () => { win = null; lib.cancelled = true; app.quit(); });
+  // Tell the player when it can't be seen, so it stops drawing moving backgrounds.
+  win.on('minimize', () => send('shown', false)); for (const e of ['restore', 'show', 'focus', 'maximize']) win.on(e, () => send('shown', true));
   // Only the player window may use these commands.
   const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!win || e.sender !== win.webContents) throw new Error('blocked'); return fn(...a); });
   // Commands the player can call. Each one matches a name in preload.js.
@@ -228,6 +255,7 @@ app.whenReady().then(() => {
     settings.root = r.filePaths[0]; saveSettings(); send('library', view()); startSync();
     return {};
   });
+  handle('background', background);
   // Notes: all of them once at the start, then one song at a time when something changes.
   const notes = new Notes(path.join(app.getPath('userData'), 'notes.json'), log);
   handle('notes', () => ({ ...notes.all }));
@@ -265,10 +293,10 @@ app.whenReady().then(() => {
   });
   // Opens in the normal browser. The address is fixed, so the page cannot be sent anywhere else.
   handle('discordPortal', () => shell.openExternal('https://discord.com/developers/applications'));
-  ipcMain.on('chrome', (e, color, symbolColor) => { // Keeps the window buttons in the chosen color.
+  ipcMain.on('chrome', (e, color, symbolColor, clear) => { // Keeps the window buttons in the chosen color.
     // Accept only plain hex colors.
     if (!win || e.sender !== win.webContents || ![color, symbolColor].every(c => /^#[0-9a-f]{6}$/i.test(c))) return;
-    win.setBackgroundColor(color); try { win.setTitleBarOverlay({ color, symbolColor, height: 32 }); } catch {}
+    win.setBackgroundColor(color); try { win.setTitleBarOverlay({ color: clear === true ? '#00000000' : color, symbolColor, height: 32 }); } catch {}
     // Remember the color so the next launch opens in it without a flash.
     if (settings.bg !== color) { settings.bg = color; settings.dim = symbolColor; saveSettings(); }
   });

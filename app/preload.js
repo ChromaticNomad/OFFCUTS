@@ -16,9 +16,13 @@ contextBridge.exposeInMainWorld('offcuts', {
   // What is playing now, and changes to the Discord connection
   playing: v => ipcRenderer.send('playing', v), onDiscord: fn => ipcRenderer.on('discord', (_e, v) => fn(v)),
   // Match the window buttons to the chosen color
-  chrome: (color, symbol) => ipcRenderer.send('chrome', color, symbol),
+  chrome: (color, symbol, clear) => ipcRenderer.send('chrome', color, symbol, clear),
   // Updates
   update: call('update'), checkUpdate: call('checkUpdate'), restart: call('restart'), installerPage: call('installerPage'), onUpdate: fn => ipcRenderer.on('update', (_e, v) => fn(v)),
+  // The user's own background: read it, pick a file, then keep or drop it, or remove it
+  background: call('background'),
+  // The window was minimized (false) or brought back (true)
+  onShown: fn => ipcRenderer.on('shown', (_e, v) => fn(v)),
   // Notes on songs
   notes: call('notes'), saveNotes: call('saveNotes'),
   // Drag a saved song into another program

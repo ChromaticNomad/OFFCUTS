@@ -2,10 +2,10 @@
    For a release worth telling people about, change NEWS: a new id, a picture, and up to three short points.
    For small fixes, leave it alone. The one-line message after an update is enough then. */
 window.news = (() => {
-const NEWS = { id: '2.13', picture: 'news.jpg', points: [
-  ['New music', "Songs and versions added since last time are at the top of the sidebar. A dot marks what you haven't played yet."],
-  ['Four visualizers made of dust', 'Shatter, Orbit, Strand and Magnet. Press the arrow in the visualizer list to find them.'],
-  ['Set how hard they react', 'Right-click a visualizer and move the slider.'],
+const NEWS = { id: '2.14', picture: 'news.jpg', points: [
+  ['Covers layout', 'Your library as a wall of album covers, with just the song names inside. Open Customize layout in the three-dot menu.'],
+  ['Your own background', 'Choose an image, a GIF or a video under Your own color. It darkens by itself so the text stays readable.'],
+  ['Visualizers behind your library', 'Turn it on in Customize layout, and pick which one moves with the music.'],
 ] };
 const box = $('news'), close = () => box.close();
 box.onclick = e => { if (e.target === box) close(); }; // A click outside the card.

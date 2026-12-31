@@ -8,7 +8,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.35 : 1;
 // BANDS: slices of the sound from bass to treble. HIST: moments of history kept. WAVE: waveform points sent to the graphics card.
 const BANDS = 96, HIST = 256, WAVE = 1024;
 // The saved choices, and when auto-change last switched scene.
-let open = false, scene = store.get('scene', 'bars'), colour = store.get('colour', 'Cover'), auto = store.get('auto', false), autoAt = 0;
+// scene: the one being drawn. front: the one the full window opens with.
+let open = false, scene = store.get('scene', 'bars'), front = scene, colour = store.get('colour', 'Cover'), auto = store.get('auto', false), autoAt = 0;
 // W and H: the size of the window. wake: the timer that hides the controls. coverPal: colors taken from the cover.
 let W = 0, H = 0, last = 0, raf = 0, wake = 0, cover = null, coverPal = null;
 
@@ -50,14 +51,16 @@ function setup() {
 }
 /* Source: 'app' is this player, 'system' is everything the computer plays, anything else is an input's device id.
    Outside sources are only analysed. They are never recorded or played back. */
-let source = store.get('source', 'app'), tap = null, stream = null, turn = 0;
+// chosen is the source picked for the full window. Behind the library it is always this player.
+let source = store.get('source', 'app'), chosen = source, tap = null, stream = null, turn = 0;
 // live: is the chosen source making sound? say: show a message in the toolbar.
 const live = () => source === 'app' ? !audio.paused : !!stream;
 const say = t => { $('vizNote').textContent = t; };
 // Disconnect the current source and release the microphone or system audio.
 function unplug() { tap?.disconnect(pre); tap = null; stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; }
 // Switch to another source. turn makes sure only the latest request counts.
-async function plug(want) {
+// keep: remember this as the user's choice.
+async function plug(want, keep = true) {
   const mine = ++turn; setup(); unplug(); say(''); source = want;
   if (want !== 'app') try {
     // Turn off call-style processing, which would distort music.
@@ -80,7 +83,7 @@ async function plug(want) {
     if (!elSrc) { elSrc = ctx.createMediaElementSource(audio); gain = ctx.createGain(); elSrc.connect(gain); gain.connect(ctx.destination); setVolume(volume); }
     tap = elSrc; tap.connect(pre);
   }
-  analysis.reset(); store.set('source', source); ref.peak = .5; listSources();
+  analysis.reset(); if (keep) store.set('source', chosen = source); ref.peak = .5; listSources();
 }
 // Fill the Source menu.
 async function listSources() {
@@ -511,18 +514,22 @@ tune.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { e.prevent
 
 /* ---------- Stage ---------- */
 // Fit both canvases to the window. Very sharp screens are limited to 1.5x to save work.
-function size() { const d = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; flat.width = W * d; flat.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); 
+function size() { const d = under ? 1 : Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; flat.width = W * d; flat.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); 
   // The pulse.js ones do more work per dot, so on big screens they are drawn at up to about 1080p and scaled up.
-  const k = PULSE[scene] ? d * Math.min(1, Math.sqrt(2.1e6 / (W * d * H * d))) * sharp : d; deep.width = W * k; deep.height = H * k; clear(); }
-// Switch scene. If the graphics card cannot run it, explain and fall back to Bars.
-function pick(name, byHand = true) {
-  const follow = byHand || onPage(scene);
+  // Behind the library everything is darkened, so a softer picture looks the same and costs far less.
+  const k = under ? Math.min(1, Math.sqrt(.8e6 / (W * H))) * sharp : PULSE[scene] ? d * Math.min(1, Math.sqrt(2.1e6 / (W * d * H * d))) * sharp : d; deep.width = W * k; deep.height = H * k; clear(); }
+// Get a scene ready to draw. If the graphics card cannot run it, explain and fall back to Bars.
+function mount(name) {
   if (!SCENES[name]) name = 'bars';
   if (SCENES[name][2] && !gl) { let ok = false; try { ok = build(); } catch (e) { console.error(e); gl = null; } if (!ok) { $('vizNote').textContent = "This one needs a graphics card with WebGL 2, and it isn't available."; name = 'bars'; } }
   if (PULSE[name] && !kit) try { kit = pulse(gl); } catch (e) { console.error(e); $('vizNote').textContent = "This one needs a newer graphics card."; name = 'bars'; }
   if (!PULSE[name]) kit?.free();
-  scene = name; store.set('scene', name); if (byHand) autoAt = A.t; pace = .012; if (tune.matches(':popover-open')) tune.hidePopover(); size();
-  flat.hidden = !!SCENES[name][2]; deep.hidden = !flat.hidden; clear();
+  scene = name; pace = .012; size(); flat.hidden = !!SCENES[name][2]; deep.hidden = !flat.hidden; clear(); return name;
+}
+// Switch scene in the full window.
+function pick(name, byHand = true) {
+  const follow = byHand || onPage(scene); name = mount(name);
+  front = name; store.set('scene', name); if (byHand) autoAt = A.t; if (tune.matches(':popover-open')) tune.hidePopover();
   // Only the group in use shows its buttons. The Analyze views keep the controls on screen, because people click in them.
   const s = studying(name); lastOf[s ? 'study' : 'show'] = name; store.set(s ? 'study' : 'show', name); document.body.classList.toggle('study', s); analysis.show(name);
   document.querySelectorAll('#scenes [data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === name)); paginate(follow ? name : null); $('toStudy').setAttribute('aria-pressed', s); $('toShow').setAttribute('aria-pressed', !s); stir();
@@ -554,23 +561,41 @@ const cycle = (d, byHand) => { const k = Object.keys(SCENES).filter(x => studyin
 // One frame: measure the sound, change scene if auto-change is due, then draw.
 let gone = 0;
 function frame(t) {
-  if (!open) return; raf = requestAnimationFrame(frame);
+  if (!open && !under) return; raf = requestAnimationFrame(frame);
   // The first frame after opening can carry a time from just before it. Time must never run backwards here, so use a normal step.
   gone = (t - last) / 1000; if (!(gone > 0)) gone = .016; gone = Math.min(.1, gone); const dt = Math.min(.05, gone); last = t; listen(dt);
   // Wait up to four extra seconds for a kick, so the change lands on the beat.
-  if (auto && !studying(scene) && A.t - autoAt > 30 && (A.hitK || A.t - autoAt > 34)) { autoAt = A.t; cycle(1, false); }
+  if (open && auto && !studying(scene) && A.t - autoAt > 30 && (A.hitK || A.t - autoAt > 34)) { autoAt = A.t; cycle(1, false); }
   if (SCENES[scene][2] && !gl || PULSE[scene] && !kit) return;
   SCENES[scene][1]();
 }
 // Show the controls and cursor, then hide them after 2.6 seconds without movement.
 // While the three-dot menu is open they stay put.
 function stir() { document.body.classList.remove('still'); clearTimeout(wake); wake = setTimeout(() => { if (open && ($('menu').matches(':popover-open') || tune.matches(':popover-open') || window.notesView?.writing || window.notesView?.isOpen)) return stir(); if (open && !studying(scene) && !$('vizBar').matches(':focus-within:has(:focus-visible)')) document.body.classList.add('still'); }, 2600); }
+/* Behind the library: the same scenes, drawn under the main layout while a song plays. The stage moves behind the page instead
+   of over it. It fades away when the music pauses, and stops completely when the window is minimized or the visuals are open.
+   backOn: the choice on the Customize layout page. under: it is running now. awake: the window is not minimized. */
+let under = false, backOn = store.get('vizBehind', false), backName = store.get('vizBack', 'sail'), awake = true, rest = 0;
+if (!SCENES[backName] || studying(backName)) backName = 'sail';
+function behind() {
+  clearTimeout(rest); const want = backOn && awake && !open && !audio.paused;
+  if (want && !under) {
+    under = true; sharp = 1; if (source !== 'app' || !tap) plug('app', false); else setup();
+    stage.hidden = false; stage.classList.add('behind'); document.body.classList.add('moving'); mount(backName); last = performance.now(); raf = requestAnimationFrame(frame);
+  }
+  if (under) { stage.offsetWidth; stage.classList.toggle('lit', want); if (!want) awake && backOn ? rest = setTimeout(leave, 1300) : leave(); }
+}
+// Stop drawing behind the library.
+function leave() { clearTimeout(rest); if (!under) return; under = false; cancelAnimationFrame(raf); kit?.free(); stage.hidden = true; stage.classList.remove('behind', 'lit'); document.body.classList.remove('moving'); }
+function setBehind(on, name = backName) { backOn = on; store.set('vizBehind', on); if (name !== backName) { backName = name; store.set('vizBack', name); if (under) mount(name); } behind(); }
+audio.addEventListener('play', behind); audio.addEventListener('pause', behind);
+api.onShown(v => { awake = v; behind(); });
 // Open the visuals.
 function show() {
-  if (open) return; open = true; sharp = 1; plug(source); listSources(); stage.hidden = false; document.body.classList.add('viz'); size(); pick(scene); autoAt = A.t; last = performance.now(); raf = requestAnimationFrame(frame); stir();
+  if (open) return; leave(); open = true; sharp = 1; plug(chosen); listSources(); stage.hidden = false; document.body.classList.add('viz'); size(); pick(front); autoAt = A.t; last = performance.now(); raf = requestAnimationFrame(frame); stir();
 }
 // Close them. The microphone or system audio is released as well.
-function hide() { if (!open) return; open = false; turn++; if (tune.matches(':popover-open')) tune.hidePopover(); kit?.free(); if (source !== 'app') unplug(); cancelAnimationFrame(raf); clearTimeout(wake); if (document.fullscreenElement) document.exitFullscreen(); stage.hidden = true; document.body.classList.remove('viz', 'still', 'study'); $('more').focus({ focusVisible: false }); }
+function hide() { if (!open) return; open = false; turn++; if (tune.matches(':popover-open')) tune.hidePopover(); kit?.free(); if (source !== 'app') unplug(); cancelAnimationFrame(raf); clearTimeout(wake); if (document.fullscreenElement) document.exitFullscreen(); stage.hidden = true; document.body.classList.remove('viz', 'still', 'study'); behind(); $('more').focus({ focusVisible: false }); }
 const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
 // Build the toolbar and connect its buttons.
@@ -584,18 +609,19 @@ $('auto').onclick = () => { auto = !auto; autoAt = A.t; store.set('auto', auto);
 stage.addEventListener('pointermove', () => { if (document.activeElement === $('moreViz') && !$('menu').matches(':popover-open')) $('moreViz').blur(); }, true);
 $('full').onclick = full; $('vizClose').onclick = hide; $('visuals').onclick = () => open ? hide() : show();
 // The menu can open either group. Asking for an analysis starts it straight away if the song has none yet.
-const go = name => { scene = name; open ? pick(name) : show(); };
+const go = name => { front = name; open ? pick(name) : show(); };
 $('visualsTop').onclick = () => go(lastOf.show); $('analyzeTop').onclick = () => { go('report'); if (now && !analysis._debug.resultOf(now)) analysis.measureNow(); };
 $('toStudy').onclick = () => pick(lastOf.study); $('toShow').onclick = () => pick(lastOf.show);
 $('source').onchange = e => { plug(e.target.value); e.target.blur(); };
 navigator.mediaDevices.addEventListener('devicechange', () => open && listSources()); stage.ondblclick = e => { if (!e.target.closest('#vizBar, #study')) full(); };
 document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
-addEventListener('resize', () => open && size()); addEventListener('pointermove', () => open && stir()); addEventListener('keydown', () => open && stir());
+addEventListener('resize', () => (open || under) && size()); addEventListener('pointermove', () => open && stir()); addEventListener('keydown', () => open && stir());
 // The graphics card can reset, for example after sleep. Rebuild when it comes back.
 deep.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = kit = null; }); deep.addEventListener('webglcontextrestored', () => { try { build(); if (PULSE[scene]) kit = pulse(gl); } catch {} });
 // What the rest of the player can use. _debug is only for testing.
 window.viz = {
-  setVolume, setSink, track, pick, go, close: hide, wake: stir, get open() { return open; },
+  setVolume, setSink, track, pick, go, close: hide, wake: stir, setBehind, get behind() { return { on: backOn, name: backName, running: under }; },
+  get names() { return Object.keys(SCENES).filter(k => !studying(k)).map(k => [k, SCENES[k][0]]); }, get open() { return open; },
   key(e) { // Returns true when the key was used here.
     if (e.ctrlKey || e.altKey || e.metaKey) return false; const k = e.key.toLowerCase();
     if (k === 'v') { open ? hide() : show(); return true; } if (!open) return false;

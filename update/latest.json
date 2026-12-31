@@ -1,7 +1,7 @@
 {
-  "version": "2.13.1",
+  "version": "2.14.0",
   "electron": "45.8.2",
-  "sha256": "85e670789a87b4e5129a00ae12d7adba43cee1f29f451f557c19659a5e3f5522",
-  "size": 272801,
-  "notes": "Fixed the volume slider dragging the window."
+  "sha256": "b2125e65e78fbd87ad72c648495870fa38051e154824769606ed31fb9d1c0a27",
+  "size": 303846,
+  "notes": "Covers layout, your own background, and visualizers behind your library."
 }
