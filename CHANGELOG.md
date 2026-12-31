@@ -1,5 +1,8 @@
 # Changes
 
+## 2.11.2
+- Three-dot menu: hide or show songs and projects that were deleted from [untitled]. Files stay on the computer either way.
+
 ## 2.11.1
 - Fixed: projects inside [untitled] folders were skipped, so libraries with folders looked almost empty.
 - If a folder can't be opened, the player now says so, and the rest of the library still loads.

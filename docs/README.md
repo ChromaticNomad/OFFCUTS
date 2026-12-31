@@ -46,7 +46,7 @@ Pick an outline color with the ring at the bottom left, or choose **Match** to f
 
 ![The three-dot menu](images/menu.png)
 
-Volume, output device, shuffle, repeat, sync, Discord status, library folder and updates.
+Volume, output device, shuffle, repeat, hiding songs and projects deleted from [untitled] (the files are kept), sync, Discord status, library folder and updates.
 
 ## Analyze
 

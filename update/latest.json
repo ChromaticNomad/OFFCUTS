@@ -1,7 +1,7 @@
 {
-  "version": "2.11.1",
+  "version": "2.11.2",
   "electron": "45.8.2",
-  "sha256": "a67857581781840d4b7fc7c3cce17db2f36c2a912fdbfe8a23fc53ffac61532c",
-  "size": 192130,
-  "notes": "Projects inside folders now load. Plume glows on black, and Reactor has five cores."
+  "sha256": "a7e90f4c197077560bb481bb991a0f0efb413e30d703044f7c6890f7da3cf217",
+  "size": 192900,
+  "notes": "Hide or show songs and projects deleted from [untitled], in the three-dot menu."
 }

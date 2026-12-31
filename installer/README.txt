@@ -16,6 +16,7 @@ Color
 Click the ring at the bottom left to change the outline color or pick your own. Match follows the cover of the playing song.
 
 Output
+Three-dot menu > Deleted songs hides or shows songs and projects removed from [untitled]. Files are kept either way.
 Three-dot menu > Output picks the speakers or headphones Offcuts plays through. Other apps are not affected.
 
 Visuals

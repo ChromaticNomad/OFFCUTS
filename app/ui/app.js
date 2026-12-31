@@ -13,6 +13,8 @@ let queue = [], pos = -1, now = null, triedStream = false, playToken = 0;
 let base = [], baseName = '', anchor = '';
 // Remembered choices. If storage is unavailable, defaults are used.
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+// full: the whole library. lib, above, leaves out deleted songs and projects while hideGone is on, so everything that lists songs follows it.
+let full = lib, hideGone = store.get('hideGone', false);
 let shuffle = store.get('shuffle', false), repeat = store.get('repeat', 'off');
 
 // Build an element with its properties and children. Text is always set as text, never as HTML, so a title cannot run code.
@@ -76,7 +78,7 @@ function shown() {
 const playable = x => x.t.saved || !x.t.gone;
 
 // Show a project, or 'all'. This also clears the search.
-function openView(v) { view = v; query = $('search').value = ''; document.body.classList.remove('browse'); store.set('view', v); $('list').scrollTop = 0; render(); }
+function openView(v) { view = v === 'all' || lib.projects.some(p => p.slug === v) ? v : 'all'; query = $('search').value = ''; document.body.classList.remove('browse'); store.set('view', view); $('list').scrollTop = 0; render(); }
 // Draw the project list, keeping its scroll position.
 function renderShelf() {
   const top = $('shelf').scrollTop, kids = [];
@@ -130,6 +132,7 @@ function renderList() {
 function empty() {
   const go = (label, fn) => el('button', { className: 'go', textContent: label, onclick: fn });
   const card = (h, t, b) => el('div', { className: 'empty' }, el('h1', { textContent: h }), el('p', { textContent: t }), b);
+  if (full.projects.length) return card('Only deleted projects are left', 'They are gone from [untitled] and hidden here. The files are still on this computer.', go('Show deleted songs', toggleGone));
   if (state.phase === 'signedout') return card('Sign in to bring your library over', 'Your projects download to this computer and play from here, online or off. Email, phone and QR code are the most reliable ways to sign in.', go('Sign in to [untitled]', api.signin));
   if (state.phase === 'error') return card("The library didn't load", state.message, go('Sync', api.sync));
   if (state.phase === 'idle' && lib.syncedAt) return card('Your [untitled] library is empty', 'Add or save a project there, then sync.', go('Sync', api.sync));
@@ -299,12 +302,19 @@ document.onkeydown = e => {
 document.onkeyup = e => { if (e.key === ' ' && now && e.target !== $('search') && !$('discord').open) e.preventDefault(); };
 
 // Take in a new copy of the library, and keep the open project and the queue pointing at the right things.
+// Deleted means gone from [untitled] but still on this computer. Hiding only changes what is listed. No file is touched.
+const deleted = () => full.projects.reduce((n, p) => n + (p.gone ? p.tracks.length : p.tracks.filter(t => t.gone).length), 0);
+const tidy = v => hideGone ? { ...v, projects: v.projects.filter(p => !p.gone).map(p => p.tracks.some(t => t.gone) ? { ...p, tracks: p.tracks.filter(t => !t.gone) } : p) } : v;
+function showGone() { const b = $('hideGone'), n = deleted(); b.setAttribute('aria-pressed', hideGone); b.textContent = `Deleted songs ${hideGone ? 'hidden' : 'shown'}${n ? ` (${n})` : ''}`; b.title = 'Songs and projects removed from [untitled] but still on this computer. Files are never deleted.'; }
+function toggleGone() { hideGone = !hideGone; store.set('hideGone', hideGone); setLib(full); }
+$('hideGone').onclick = toggleGone;
 function setLib(v) {
-  lib = v; state = v.state || state;
+  full = v; lib = tidy(v); showGone(); state = v.state || state;
   if (view !== 'all' && !lib.projects.some(p => p.slug === view)) view = lib.projects.length ? (store.get('view', 'all')) : null;
   if (view && view !== 'all' && !lib.projects.some(p => p.slug === view)) view = 'all';
   // Point the queue at fresh track objects so newly saved files are used.
-  const map = new Map(lib.projects.flatMap(p => p.tracks.map(t => [id(p, t), { p, t }])));
+  // This looks through everything, so a song that was just hidden keeps playing.
+  const map = new Map(full.projects.flatMap(p => p.tracks.map(t => [id(p, t), { p, t }])));
   const fresh = x => { const y = map.get(id(x.p, x.t)); return y ? { ...y, added: x.added } : x; }; queue = queue.map(fresh); base = base.map(fresh); window.queueView?.draw();
   render(); window.notesView?.refresh();
 }
