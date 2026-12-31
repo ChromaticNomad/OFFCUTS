@@ -70,9 +70,9 @@ Nothing is measured until you ask. The advice uses Spotify's published loudness 
 
 ## Visuals
 
-![The twelve visualizers](images/visuals.png)
+![The fifteen visualizers](images/visuals.png)
 
-Left to right, top to bottom: Bars, Waveform, Spectrogram, Meters, Stereo, Ring, Particles, Terrain, Tunnel, Galaxy, Melt, Kaleidoscope. They can follow Offcuts, a microphone or audio input, or everything the computer is playing.
+Left to right, top to bottom: Bars, Waveform, Spectrogram, Meters, Stereo, Ring, Particles, Terrain, Tunnel, Galaxy, Melt, Kaleidoscope, Silk, Halo, Tide. The arrow after the list shows the next page, and flips to go back. They can follow Offcuts, a microphone or audio input, or everything the computer is playing.
 
 ## Updates
 

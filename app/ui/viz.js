@@ -374,12 +374,15 @@ let gl, prog, tex, fbo, histRow = 0, histT = 0, face = 0, kicks = 0, mood = { zo
 function build() {
   gl = deep.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' }); if (!gl) return false;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  prog = {};
+  prog = {}; for (const [k, f] of Object.entries(ribbons.programs)) SRC[k] = [QUAD, f];
   for (const [k, [v, f]] of Object.entries(SRC)) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(k + gl.getProgramInfoLog(p)); prog[k] = { p, u: {} }; }
   // Three small textures carry the sound: the bands now, the waveform now, and the bands over the last few seconds.
   const mk = (w, h, wrapT) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(w * h)); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, wrapT]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; };
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.bindVertexArray(gl.createVertexArray());
-  tex = { spec: mk(BANDS, 1, gl.CLAMP_TO_EDGE), wave: mk(WAVE, 1, gl.CLAMP_TO_EDGE), hist: mk(BANDS, HIST, gl.REPEAT) }; fbo = null; return true;
+  tex = { spec: mk(BANDS, 1, gl.CLAMP_TO_EDGE), wave: mk(WAVE, 1, gl.CLAMP_TO_EDGE), hist: mk(BANDS, HIST, gl.REPEAT), trail: gl.createTexture() };
+  // The sound of the last seconds for Silk, Halo and Tide. They blend between moments themselves, so no smoothing here.
+  gl.bindTexture(gl.TEXTURE_2D, tex.trail); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+  fbo = null; return true;
 }
 // Two pictures the size of the window. Melt reads one while drawing the other, then swaps them.
 function targets() {
@@ -451,8 +454,14 @@ function melt() {
 }
 function mirror() { drift([6, 4, 8, 5, 10]); quad('mirror'); }
 
+// Silk, Halo and Tide come from ribbons.js, which also does their listening.
+function ribbon(name) {
+  const r = ribbons.hear(A.bands, A.dt * (calm === 1 ? 1 : .5)); begin(); gl.bindTexture(gl.TEXTURE_2D, tex.trail);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, ribbons.LONG, 1, 0, gl.RGBA, gl.FLOAT, ribbons.trail); use(name, tex.trail, r); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
 // Every scene: its name in the toolbar and its function. A 1 means it needs the graphics card.
-const SCENES = { bars: ['Bars', bars], scope: ['Waveform', scope], waterfall: ['Spectrogram', waterfall], meters: ['Meters', meters], stereo: ['Stereo', stereo], ring: ['Ring', ring], particles: ['Particles', dust, 1], terrain: ['Terrain', terrain, 1], tunnel: ['Tunnel', () => quad('tunnel'), 1], galaxy: ['Galaxy', galaxy, 1], melt: ['Melt', melt, 1], mirror: ['Kaleidoscope', mirror, 1] };
+const SCENES = { bars: ['Bars', bars], scope: ['Waveform', scope], waterfall: ['Spectrogram', waterfall], meters: ['Meters', meters], stereo: ['Stereo', stereo], ring: ['Ring', ring], particles: ['Particles', dust, 1], terrain: ['Terrain', terrain, 1], tunnel: ['Tunnel', () => quad('tunnel'), 1], galaxy: ['Galaxy', galaxy, 1], melt: ['Melt', melt, 1], mirror: ['Kaleidoscope', mirror, 1],
+  silk: ['Silk', () => ribbon('silk'), 1], halo: ['Halo', () => ribbon('halo'), 1], tide: ['Tide', () => ribbon('tide'), 1] };
 // The Analyze views join the list, with their own group in the toolbar.
 for (const [k, [n, draw]] of Object.entries(analysis.views)) SCENES[k] = [n, () => { clear(); draw(g, W, H, A, live(), source === 'app'); }, 0, draw];
 const studying = k => !!SCENES[k]?.[3], lastOf = { study: store.get('study', 'report'), show: store.get('show', 'bars') };
@@ -462,14 +471,37 @@ const studying = k => !!SCENES[k]?.[3], lastOf = { study: store.get('study', 're
 function size() { const d = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; flat.width = W * d; flat.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); deep.width = W * d; deep.height = H * d; clear(); }
 // Switch scene. If the graphics card cannot run it, explain and fall back to Bars.
 function pick(name, byHand = true) {
+  const follow = byHand || onPage(scene);
   if (!SCENES[name]) name = 'bars';
   if (SCENES[name][2] && !gl) { let ok = false; try { ok = build(); } catch (e) { console.error(e); gl = null; } if (!ok) { $('vizNote').textContent = "This one needs a graphics card with WebGL 2, and it isn't available."; name = 'bars'; } }
   scene = name; store.set('scene', name); if (byHand) autoAt = A.t;
   flat.hidden = !!SCENES[name][2]; deep.hidden = !flat.hidden; clear();
   // Only the group in use shows its buttons. The Analyze views keep the controls on screen, because people click in them.
   const s = studying(name); lastOf[s ? 'study' : 'show'] = name; store.set(s ? 'study' : 'show', name); document.body.classList.toggle('study', s); analysis.show(name);
-  document.querySelectorAll('#scenes button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.s === name); b.hidden = studying(b.dataset.s) !== s; }); $('toStudy').setAttribute('aria-pressed', s); $('toShow').setAttribute('aria-pressed', !s); stir();
+  document.querySelectorAll('#scenes [data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === name)); paginate(follow ? name : null); $('toStudy').setAttribute('aria-pressed', s); $('toShow').setAttribute('aria-pressed', !s); stir();
 }
+/* The list of views is split into pages. A page ends at PER_PAGE buttons, or sooner when the window is too narrow for them.
+   New views need no work here: add one to SCENES and a new page, with its arrow, appears when it is needed.
+   The arrow after the list loads the next page. On the last page it flips and goes back. */
+const PER_PAGE = 12, flip = el('button', { id: 'flip', className: 'icon', onclick: () => turnPage(page === pages.length - 1 ? -1 : 1) }), back = el('button', { id: 'flipBack', className: 'icon', onclick: () => turnPage(-1) }), wide = {};
+for (const b of [flip, back]) b.innerHTML = '<svg viewBox="0 0 20 20"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>';
+let pages = [[]], page = 0;
+const onPage = name => !!pages[page]?.includes(name);
+// Work out the pages, then show the one holding name. Without a name, stay on the page that is open.
+function paginate(name) {
+  const all = [...document.querySelectorAll('#scenes [data-s]')].filter(b => studying(b.dataset.s) === studying(scene)), css = getComputedStyle($('vizBar')), room = $('vizBar').clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight), arrows = 76, first = pages[page]?.[0];
+  for (const b of document.querySelectorAll('#scenes [data-s]')) b.hidden = !all.includes(b); for (const b of all) if (b.offsetWidth) wide[b.dataset.s] = b.offsetWidth + 2;
+  const size = b => wide[b.dataset.s] || 90, total = all.reduce((s, b) => s + size(b), 0); pages = [[]]; let used = 0;
+  if (all.length <= PER_PAGE && total <= room) pages = [all.map(b => b.dataset.s)];
+  else for (const b of all) { let p = pages.at(-1); if (p.length && (p.length === PER_PAGE || used + size(b) > room - arrows)) { pages.push(p = []); used = 0; } p.push(b.dataset.s); used += size(b); }
+  page = Math.max(0, pages.findIndex(p => p.includes(name || first))); showPage();
+}
+function showPage() {
+  for (const b of document.querySelectorAll('#scenes [data-s]')) b.hidden = !onPage(b.dataset.s); const last = page === pages.length - 1, what = studying(scene) ? 'views' : 'visualizers';
+  flip.hidden = pages.length < 2; back.hidden = page === 0 || last; flip.classList.toggle('back', last); flip.title = last ? `Previous ${what}` : `More ${what}`; back.title = `Previous ${what}`; for (const b of [flip, back]) b.setAttribute('aria-label', b.title);
+}
+function turnPage(d) { page = Math.max(0, Math.min(pages.length - 1, page + d)); showPage(); if (document.activeElement === document.body) flip.focus({ focusVisible: false }); stir(); }
+addEventListener('resize', () => { if (open) paginate(); });
 // Go to the next or previous scene.
 const cycle = (d, byHand) => { const k = Object.keys(SCENES).filter(x => studying(x) === studying(scene)); pick(k[(k.indexOf(scene) + d + k.length) % k.length], byHand); };
 // One frame: measure the sound, change scene if auto-change is due, then draw.
@@ -494,6 +526,7 @@ const full = () => document.fullscreenElement ? document.exitFullscreen() : docu
 
 // Build the toolbar and connect its buttons.
 for (const [k, [n]] of Object.entries(SCENES)) { const b = el('button', { className: 'quiet', textContent: n, onclick: () => pick(k) }); b.dataset.s = k; $('scenes').append(b); }
+$('scenes').append(back, flip);
 for (const n of Object.keys(PALS)) $('colour').append(el('option', { textContent: n, selected: n === colour }));
 $('colour').onchange = e => { colour = e.target.value; store.set('colour', colour); e.target.blur(); };
 const showAuto = () => { $('auto').setAttribute('aria-pressed', auto); $('auto').textContent = `Auto-change ${auto ? 'on' : 'off'}`; }; showAuto();

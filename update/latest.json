@@ -1,7 +1,7 @@
 {
-  "version": "2.9.0",
+  "version": "2.10.0",
   "electron": "45.8.2",
-  "sha256": "47ccac71576fe1116a5a1d0371d1cd9baf97dcf3448f8d21e922a829c2f9900f",
-  "size": 166258,
-  "notes": "Press N to write a note while a song plays. Right-click a song to see its notes."
+  "sha256": "3f4a96ecfdee737967c854a2ade619212a70ef01a5f512c532b6df83e8dafe03",
+  "size": 172697,
+  "notes": "Three new visualizers: Silk, Halo and Tide. The arrow after the list shows more."
 }

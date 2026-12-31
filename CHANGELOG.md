@@ -1,5 +1,9 @@
 # Changes
 
+## 2.10.0
+- Three new visualizers: Silk, Halo and Tide.
+- The list of visualizers is split into pages. An arrow loads the next page and flips to go back.
+
 ## 2.9.0
 - Notes on songs: press N to write one at the current moment. Dots mark them on the waveform.
 - A song's notes show in its right-click menu. Click one to play from there.

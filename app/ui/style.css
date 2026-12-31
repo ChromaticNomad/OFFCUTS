@@ -115,7 +115,8 @@ main { position: relative; min-height: 0; }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #vizBar { position: absolute; inset: 0 0 auto; padding: 8px 150px 10px 12px; background: #0f0f0fe0; -webkit-app-region: drag; transition: opacity .25s; }
 #vizBar button, #vizBar label { -webkit-app-region: no-drag; }
-#scenes, #vizTools { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
+#scenes, #vizTools { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; } #scenes { flex-wrap: nowrap; } #scenes .quiet { flex: none; }
+#flip, #flipBack { width: 34px; height: 32px; flex: none; display: grid; place-items: center; color: #cfcfcf; } #flip svg, #flipBack svg { width: 18px; height: 18px; transition: transform .2s; } #flip.back svg, #flipBack svg { transform: scaleX(-1); } #flip:hover, #flipBack:hover { color: var(--tint); }
 #vizTools { margin-top: 2px; } #vizTools label { color: var(--dim); padding: 0 8px; }
 #moreViz { position: absolute; top: 40px; right: 30px; } #vizBar .quiet { color: #cfcfcf; } #vizBar .quiet[aria-pressed=true] { color: #1d1d1d; background: var(--tint); }
 #colour, #source { max-width: 260px; font: inherit; color: var(--ink); background: var(--rise); border: 0; border-radius: 4px; padding: 3px 4px; }
