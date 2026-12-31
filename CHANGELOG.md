@@ -1,5 +1,11 @@
 # Changes
 
+## 2.12.0
+- Four new visualizers made of dust: Shatter, Orbit, Strand and Magnet. Every speck has its own weight and speed, and the song pushes it.
+- Right-click sensitivity works on them too.
+- Stereo is now with the Analyze views.
+- Removed Harp and Tide.
+
 ## 2.11.2
 - Three-dot menu: hide or show songs and projects that were deleted from [untitled]. Files stay on the computer either way.
 

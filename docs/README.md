@@ -69,18 +69,20 @@ Nothing is measured until you ask. The advice uses Spotify's published loudness 
 | ![Stereo width by frequency](images/live-width.png) | ![Notes sounding, against the listed key](images/live-pitches.png) |
 | **Spectrogram** | **Meters** |
 | ![Every frequency over time](images/live-spectrogram.png) | ![Level and peak for each side](images/live-meters.png) |
+| **Stereo** | |
+| ![Left against right, from wide to mono](images/live-stereo.png) | |
 
 ## Visuals
 
-![The eighteen visualizers](images/visuals.png)
+![The nineteen visualizers](images/visuals.png)
 
-Left to right, top to bottom: Bars, Waveform, Stereo, Ring, Particles, Terrain, Tunnel, Galaxy, Melt, Kaleidoscope, Silk, Halo, Tide, Sail, Harp, Burn, Reactor, Plume. The arrow after the list shows the next page, and flips to go back. They can follow Offcuts, a microphone or audio input, or everything the computer is playing.
+Left to right, top to bottom: Bars, Waveform, Ring, Particles, Terrain, Tunnel, Galaxy, Melt, Kaleidoscope, Silk, Halo, Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand, Magnet. The arrow after the list shows the next page, and flips to go back. They can follow Offcuts, a microphone or audio input, or everything the computer is playing.
 
 ### Sensitivity
 
 ![The sensitivity slider over Burn](images/sensitivity.png)
 
-Right-click Sail, Harp, Burn, Reactor or Plume to set how strongly it reacts, from 25% to 300%. Higher lets quieter hits through and makes every hit land harder. Each one remembers its own setting.
+Right-click Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand or Magnet to set how strongly it reacts, from 25% to 300%. Higher lets quieter hits through and makes every hit land harder. Each one remembers its own setting.
 
 ## Updates
 

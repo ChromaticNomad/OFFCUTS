@@ -1,5 +1,5 @@
-/* Sail, Harp, Burn, Reactor and Plume. In these the song does the drawing or the pushing: its wave is the shape, or its hits
-   move a real string or a real liquid, which then behaves by itself. viz.js decides when to draw and passes in the sound. */
+/* Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand and Magnet. In these the song does the drawing or the pushing: its wave is
+   the shape, or its hits move real liquid or loose dust, which then behaves by itself. viz.js decides when to draw and passes in the sound. */
 // pulse(gl) builds everything on the visualizers' canvas and returns one function to call each frame.
 window.pulse = gl => {
 if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))throw new Error('no float pictures');
@@ -88,7 +88,7 @@ class Fluid{
   pass(F.curl,c,{V:v.a});pass(F.spin,v.b,{V:v.a,C:c,D:q.a,eps,lift,dt});v.flip();pass(F.div,d,{V:v.a});for(let i=0;i<22;i++){pass(F.pres,p.b,{P:p.a,D:d});p.flip()}pass(F.grad,v.b,{V:v.a,P:p.a});v.flip();
   pass(F.move,v.b,{V:v.a,Q:v.a,asp,dt,fade:Math.exp(-dt*drag),cool:Math.exp(-dt*drag)});v.flip();pass(F.move,q.b,{V:v.a,Q:q.a,asp,dt,fade:Math.exp(-dt/fade),cool:Math.exp(-dt/cool)});q.flip()}
 }
-/* ---------- The five ----------
+/* ---------- Sail, Burn, Reactor and Plume ----------
    Each has step, which moves it on by dt seconds, and draw. drop gives its memory back. */
 // Smooth a line of numbers by blending each with its neighbours.
 const smooth=(a,r)=>{const o=new Float32Array(a.length);for(let i=0;i<a.length;i++){let s=0,n=0;for(let k=-r;k<=r;k++){const j=i+k;if(j<0||j>=a.length)continue;const w=1+Math.cos(Math.PI*k/(r+1));s+=a[j]*w;n+=w}o[i]=s/n}return o};
@@ -107,21 +107,6 @@ class Sail{constructor(){this.d=new Float32Array(256*128*4);this.x=tex(256,128,g
  step(dt){const w=smooth(S.wave,13),idle=1-S.loud,q=1-Math.exp(-dt/.014),d=this.d;for(let i=0;i<256;i++){const x=i/255,e=Math.sin(Math.PI*x)**.5,v=w[i*2]*(.62+.75*Math.min(1,S.kick+S.snap))*(.55+.45*e)+idle*.16*Math.sin(x*5+S.t*.7)*Math.sin(x*2.1-S.t*.43+1);this.cur[i]+=(v-this.cur[i])*q}
   const row=()=>{for(let i=0;i<256;i++){d[i*4]=this.cur[i];d[i*4+1]=S.lo;d[i*4+2]=S.mi;d[i*4+3]=Math.min(1.3,S.kick+S.snap*.8)}};this.acc+=dt*(34+60*Math.min(1,S.kick+S.snap));while(this.acc>=1){this.acc--;d.copyWithin(1024,0,256*127*4);row()}row();put(this.x,256,128,gl.RGBA,d)}
  draw(){pass(SAIL.bg,null,{});add();const asp=view[2]/view[3];for(const[flip,dim]of[[-1,.30],[1,1]]){use(SAIL.cloth,{W:this.x,asp,off:Math.max(0,this.acc-1),flip,dim});gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,512,108)}}}
-
-// Harp: 56 strings, one for each pitch, low at the bottom. When a note sounds in the song, that string is plucked and rings until it dies out.
-const NS=56,NP=96,HARP={bg:full(`uniform vec4 e;void main(){vec2 p=uv-vec2(.5);vec3 c=c1*(1.25-1.5*dot(p,p))*(.8+.35*e.x);c+=c2*.10*exp(-pow((p.y+.1)*3.,2.));o=vec4(fin(c),1);}`),
- str:prog(H0+`uniform sampler2D Y;uniform vec2 res;out float s,g,x;flat out float id;
- vec2 at(float i,float k){vec4 y=texelFetch(Y,ivec2(int(clamp(i,0.,95.)),int(k)),0);float u=i/95.,v=k/55.,X=u*2.-1.;float base=mix(-.70,.74,v),bow=.10*(1.-X*X)*(v-.5)+.26*X*(.55-v);return vec2(X*1.04,base+bow+y.x);}
- void main(){id=float(gl_InstanceID);float i=float(gl_VertexID>>1),d=float(gl_VertexID&1)*2.-1.;vec2 p=at(i,id),a=at(i-1.,id),b=at(i+1.,id);vec2 T=normalize((b-a)*res+1e-5),n=vec2(-T.y,T.x);vec4 y=texelFetch(Y,ivec2(int(i),int(id)),0);g=y.y;x=i/95.;s=d;float w=(3.+7.*min(g,1.3))*max(res.y/760.,.42)+1.;gl_Position=vec4(p+n*d*w*2./res,0,1);}`,
- H0+`in float s,g,x;flat in float id;out vec4 o;uniform vec3 c2,c3;uniform vec2 res;void main(){float v=id/55.,line=exp(-s*s*16.),halo=exp(-s*s*3.)-.05;vec3 c=mix(c2,c3,clamp(.12+.35*v+g*.75,0.,1.));o=vec4(c*(line*(.13+1.25*g)+max(halo,0.)*.42*g)*smoothstep(0.,.05,x)*(1.-smoothstep(.95,1.,x)),1);}`)};
-// y and v: how far each point of each string is from rest, and how fast it moves. side: which way it was last plucked.
-class Harp{constructor(){this.y=new Float32Array(NS*NP);this.v=new Float32Array(NS*NP);this.g=new Float32Array(NS);this.was=new Float32Array(NS);this.side=new Float32Array(NS).fill(1);this.d=new Float32Array(NS*NP*4);this.x=tex(NP,NS,gl.RGBA32F,gl.NEAREST);this.acc=0}
- drop(){gl.deleteTexture(this.x)}
- step(dt){const{y,v}=this;for(let s=0;s<NS;s++){const b=1+s*62/NS,i=b|0,f=b-i,L=S.band[i]*(1-f)+S.band[i+1]*f,h=S.hit[i]*(1-f)+S.hit[i+1]*f;this.g[s]=L;const rise=Math.max(0,h-this.was[s]);this.was[s]=h;if(rise>.03){if(rise>.1)this.side[s]*=-1;const at=.2+.6*((s*.618)%1),wid=.05+.13*(1-s/NS),a=rise*this.side[s]*(.17-.115*s/NS)*34;for(let k=1;k<NP-1;k++){const x=(k/(NP-1)-at)/wid;v[s*NP+k]+=a*Math.exp(-x*x)}}}
-  // The string itself: tension pulls it straight, a little loss makes it die out. High strings are tighter, so they shimmer faster.
-  this.acc=Math.min(this.acc+dt,.05);const h=1/480;while(this.acc>=h){this.acc-=h;for(let s=0;s<NS;s++){const c=(5+9*s/NS),T=Math.min(.24/(h*h),(c*(NP-1)/Math.PI*.5)**2),loss=1-h*(3.2+3*s/NS),o=s*NP;for(let k=1;k<NP-1;k++)v[o+k]=(v[o+k]+(y[o+k-1]+y[o+k+1]-2*y[o+k])*T*h)*loss;for(let k=1;k<NP-1;k++)y[o+k]+=v[o+k]*h}}
-  for(let s=0;s<NS;s++)for(let k=0;k<NP;k++){const o=s*NP+k,q=o*4;this.d[q]=y[o];const m=Math.min(.8,Math.abs(y[o])*5);this.d[q+1]=this.g[s]*.55+Math.min(1,m)}put(this.x,NP,NS,gl.RGBA,this.d)}
- draw(){pass(HARP.bg,null,{e:[S.lo,S.mi,S.hi,0]});add();use(HARP.str,{Y:this.x,res:[view[2],view[3]]});gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,NP*2,NS)}}
 
 // Burn: one beam of light, steered by the song's own wave, drawing onto a screen that keeps glowing. Bass throws the old light outward.
 const BURN={fade:full(`uniform sampler2D Q;uniform float zoom,turn,asp,keep;void main(){vec2 p=(uv-.5)*vec2(asp,1.);float r=length(p);float a=turn*(1.-.8*r);p=mat2(cos(a),-sin(a),sin(a),cos(a))*p*(1.-zoom*(.35+r));vec2 q=p/vec2(asp,1.)+.5;vec2 e=.6/res;vec4 c=texture(Q,q)*.72+.07*(texture(Q,q+vec2(e.x,e.y))+texture(Q,q-vec2(e.x,e.y))+texture(Q,q+vec2(-e.x,e.y))+texture(Q,q+vec2(e.x,-e.y)));vec2 w=min(q,1.-q);o=c*keep*smoothstep(0.,.02,min(w.x,w.y));}`),
@@ -168,7 +153,71 @@ class Plume{constructor(w,h){this.f=new Fluid(w,h)}
  step(dt){const f=this.f,n=33;for(let i=0;i<n;i++){const m=Math.abs(i-16),b=2+m*3.6,k=b|0,fr=b-k,h=S.hit[k]*(1-fr)+S.hit[Math.min(63,k+1)]*fr,L=S.band[k]*(1-fr)+S.band[Math.min(63,k+1)]*fr,x=.5+(i-16)/16*.43,low=1-m/16;f.P.set([x,.045,.013+.020*low,0],i*4);const F=dt*(h*(150+150*low)+L*4);f.V.set([F*.10*Math.sin(S.t*1.3+i*2.1),F,0,0],i*4);f.Q.set([dt*(h*13+L*.8)+dt*(1-S.loud)*1.6*(m<4),dt*h*42,0,0],i*4)}
   f.step(dt,n,{drag:2.3,fade:.95,cool:.13,eps:15,lift:.5})}
  draw(){pass(PLU.look,null,{Q:this.f.q.a,hit:Math.min(1,S.kick+S.snap)})}}
-const KIND={sail:Sail,harp:Harp,burn:Burn,reactor:Reactor,plume:Plume};let live=null;
+/* ---------- Dust ----------
+   Every speck has a place and a speed, kept on the graphics card. Each frame the song adds forces, and the specks move by themselves. */
+// Places need finer numbers than colors do. FINE is whether this card can store them.
+const FINE=!!gl.getExtension('EXT_color_buffer_float'),tex32=(w,h)=>{const x=tex(w,h,FINE?gl.RGBA32F:gl.RGBA16F,gl.NEAREST);x.fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,x.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,x,0);return x};
+const pair32=(w,h)=>{const p={a:tex32(w,h),b:tex32(w,h),w,h,flip(){[p.a,p.b]=[p.b,p.a]},drop(){for(const x of[p.a,p.b]){gl.deleteFramebuffer(x.fb);gl.deleteTexture(x)}}};return p};
+// 163,840 specks, kept as a picture with one dot each. LIB is what every concept can use: random numbers, the bands, the wave and a swirling wind.
+const PW=512,PH=320;
+const LIB=`uniform sampler2D P,V,B,W;uniform float kick,snap,tick,lo,mi,hi,uk,us,ut,loud,sa,sb,mo,spin,asp;
+float hs(uint n){n=n*747796405u+2891336453u;n=((n>>((n>>28u)+4u))^n)*277803737u;return float((n>>22u)^n)/4294967295.;}
+vec2 bd(float x){float y=clamp(x,0.,1.)*63.,i=floor(y);return mix(texelFetch(B,ivec2(int(i),0),0).xy,texelFetch(B,ivec2(int(min(i+1.,63.)),0),0).xy,y-i);}
+float wv(float i){float f=floor(i);return mix(texelFetch(W,ivec2(int(clamp(f,0.,511.)),0),0).x,texelFetch(W,ivec2(int(clamp(f+1.,0.,511.)),0),0).x,i-f);}
+vec3 ball(float a,float b){float z=a*2.-1.,r=sqrt(1.-z*z);return vec3(cos(b*6.28318)*r,sin(b*6.28318)*r,z);}
+mat2 R(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+vec3 g3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx)*2.-1.;}
+vec3 vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(g3(i),g3(i+vec3(1,0,0)),f.x),mix(g3(i+vec3(0,1,0)),g3(i+vec3(1,1,0)),f.x),f.y),mix(mix(g3(i+vec3(0,0,1)),g3(i+vec3(1,0,1)),f.x),mix(g3(i+vec3(0,1,1)),g3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+vec3 curl(vec3 p){float e=.12;vec3 x=vn(p+vec3(e,0,0))-vn(p-vec3(e,0,0)),y=vn(p+vec3(0,e,0))-vn(p-vec3(0,e,0)),z=vn(p+vec3(0,0,e))-vn(p-vec3(0,0,e));return vec3(y.z-z.y,z.x-x.z,x.y-y.x)/(2.*e);}
+`;
+// Each one says what pushes a speck. h1 to h6 are its own fixed random numbers.
+const KINDS={
+// Shatter: today's mirrored figures, but made of loose dust. A hit really breaks them apart and they pull themselves back together.
+shatter:{glow:.62,keep:.38,g:`vec3 fig(float k,float a,float b){float u=a*6.28318,w=b*6.28318;vec3 q;int n=int(k+.5);
+ if(n==0){q=vec3(cos(u)*(.62+.2*cos(w)),sin(u)*(.62+.2*cos(w)),.2*sin(w));}
+ else if(n==1){float s=b*2.-1.;q=vec3(cos(u)*(.18+.6*s*s),s*.95,sin(u)*(.18+.6*s*s));}
+ else if(n==2){float s=u+floor(b*3.)*2.0944;q=vec3(sin(u*2.+floor(b*3.)*2.0944)*.75,sin(u*3.)*.72,cos(u)*.4);q+=.035*ball(fract(b*3.),fract(b*47.));}
+ else if(n==3){q=ball(a,b)*.8;q*=.62+.38*abs(sin(q.x*6.)*sin(q.y*6.));}
+ else if(n==4){float r=sqrt(b)*.9;q=vec3(cos(u)*r,sin(u)*r,.35*cos(r*9.));}
+ else{float s=b*2.-1.;q=vec3(cos(u+s*4.)*.42,s*.95,sin(u+s*4.)*.42)+vec3(cos(u*3.)*.15,0,sin(u*3.)*.15);}
+ return q;}
+ vec3 home(){vec3 q=mix(fig(sa,h1,h2),fig(sb,h1,h2),mo);q.xz=R(spin)*q.xz;q.yz=R(.35*sin(spin*.7))*q.yz;q*=.78+.16*lo;return q;}`,
+ f:`vec3 d=home()-p;acc=d*(210.+120.*h3)-v*(15.+7.*h4);
+ vec3 away=normalize(p+vec3(0,0,.001)+.25*ball(h5,h6));float pick=step(h5,.35+.65*uk);v+=away*uk*pick*(4.+16.*h6*h6*h6);
+ v+=us*step(.55,h3)*vec3(sign(p.x)*(2.+8.*h6),(h4-.5)*5.,0)*step(.2,abs(sin(p.y*22.+t)));v+=curl(p*3.+t*.2)*ut*.9;`},
+// Orbit: every speck belongs to one pitch. Bass sits in the core, highs in the outer shells, and each only jumps when its own pitch sounds.
+orbit:{glow:0.42,keep:.55,g:`vec3 home(){float s=floor(h1*22.)/22.;float r=.10+.92*pow(s,.85)+.012*(h2-.5);float a=h3*6.28318+t*(.55-.4*s)*(mod(floor(h1*22.),2.)<1.?1.:-1.);vec3 q=vec3(cos(a),sin(a),0)*r;q.yz=R(1.02+.35*sin(s*5.+t*.11))*q.yz;q.xy=R(.25*sin(t*.09)+s*.6)*q.xy;return q;}`,
+ f:`float s=floor(h1*22.)/22.;vec2 e=bd(s*.96);vec3 q=home();float w=.5+.5*sin(h3*6.28318*(2.+floor(s*7.))+t*1.5);acc=(q-p)*(55.+90.*s)-v*(6.+5.*s);vec3 up=normalize(q+ball(h5,h6)*.7);acc+=up*e.y*(190.-60.*s)*w*(.35+h4);acc+=cross(q,vec3(0,.5,1.))*e.x*3.;`},
+// Strand: the dust gathers on the song's own wave, drawn in space. Loose specks lag behind and trail off it.
+strand:{glow:0.24,keep:.42,g:`vec3 home(){float i=20.+h1*420.;vec3 q=vec3(wv(i),wv(i+34.),wv(i+68.));q.xz=R(t*.16)*q.xz;q.yz=R(.4*sin(t*.11))*q.yz;return q*sa;}`,
+ f:`float loose=h3*h3;vec3 q=home()+ball(h5,h6)*(.010+.22*loose*loose);acc=(q-p)*mix(520.,16.,sqrt(loose))-v*mix(38.,3.2,sqrt(loose));acc+=curl(p*2.6+t*.15)*loose*(1.2+7.*hi+5.*mi);v+=normalize(p+.3*ball(h6,h5))*uk*loose*4.5;`},
+// Magnet: iron dust on the lines of a magnetic field. Every line is a pitch and swells when it sounds. A kick surges along all of them.
+magnet:{glow:0.62,keep:.35,g:`vec3 home(){float L=floor(h1*15.),s=L/15.;vec2 e=bd(s*.95);float ph=floor(h2*12.)/12.*6.28318+s*1.3+t*.09;float th=.10+2.94*fract(h3+t*(.05+.03*s)*(1.+0.*e.x));float r=(.24+1.05*s+.10*e.x+.42*e.y)*sin(th)*sin(th);vec3 q=vec3(r*sin(th)*cos(ph),r*cos(th)*1.25,r*sin(th)*sin(ph));q.x+=sign(cos(ph))*.05;q.xy=R(.38+.22*sin(t*.13))*q.xy;return q*.95;}`,
+ f:`vec3 q=home();acc=(q-p)*(420.-120.*h4)-v*(27.-6.*h4);float loose=step(.93,h4);acc+=loose*curl(p*3.+t*.2)*(3.+14.*mi);v+=normalize(q+1e-3)*uk*(.5+3.5*loose)*h5;v+=ball(h5,h6)*ut*.35;`}
+};
+// Build a concept's two shaders the first time it is shown: one works out speeds, the other moves the specks.
+function ready(K){if(K.vel)return K;const SEED=`uint id=uint(gl_FragCoord.y)*${PW}u+uint(gl_FragCoord.x);h1=hs(id*6u);h2=hs(id*6u+1u);h3=hs(id*6u+2u);h4=hs(id*6u+3u);h5=hs(id*6u+4u);h6=hs(id*6u+5u);`,TOP=LIB+`float h1,h2,h3,h4,h5,h6;`+K.g;
+ K.pos=full(TOP+`uniform float first;void main(){${SEED}ivec2 c=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(P,c,0);p.xyz+=texelFetch(V,c,0).xyz*dt;if(first>.5)p=vec4(home(),1.);o=p;}`);
+ K.vel=full(TOP+`void main(){${SEED}ivec2 c=ivec2(gl_FragCoord.xy);vec3 p=texelFetch(P,c,0).xyz,v=texelFetch(V,c,0).xyz,acc=vec3(0);${K.f}v+=acc*dt;float m=length(v);if(m>14.)v*=14./m;o=vec4(v,0);}`);return K}
+// DOT draws the specks, brighter the faster they move. FADE dims the last frame to leave short trails. SHOW puts it on screen.
+const DOT=prog(H0+`uniform sampler2D P,V;uniform float asp,px,glow;uniform vec3 c2,c3;out vec3 c;float hs(uint n){n=n*747796405u+2891336453u;n=((n>>((n>>28u)+4u))^n)*277803737u;return float((n>>22u)^n)/4294967295.;}
+void main(){ivec2 q=ivec2(gl_VertexID%${PW},gl_VertexID/${PW});vec4 p=texelFetch(P,q,0);vec3 v=texelFetch(V,q,0).xyz;float s=hs(uint(gl_VertexID)*11u),w=2.6-p.z;float sp=length(v),big=pow(s,40.);gl_Position=vec4(p.x*2.45/asp,p.y*2.45,0,w);gl_PointSize=clamp((1.0+.55*s+big*1.7)*px*2.6/w,1.,6.);c=mix(c2,c3,clamp(.25+sp*.42+big,0.,1.))*glow*(.26+.62*min(sp*.42,1.5)+big*.9)*clamp(2.6/w,.4,2.2);}`,
+ H0+`in vec3 c;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.;o=vec4(c*(1.-smoothstep(.35,1.,d)),1);}`),
+ FADE=full(`uniform sampler2D Q;uniform float keep;void main(){o=texture(Q,uv)*keep;}`),SHOW=full(`uniform sampler2D Q;uniform float hit;void main(){vec3 c=texture(Q,uv).rgb;vec2 p=uv-.5;c+=c1*.05*(1.-dot(p,p)*2.);o=vec4(fin(c*(1.+.35*hit)),1);}`);
+// P and V: places and speeds. q: the picture being drawn into. sa, sb and mo: the old figure, the new one, and how far between them.
+class Dust{constructor(k,w,h){this.K=ready(KINDS[k]);this.k=k;this.asp=w/h;this.P=pair32(PW,PH);this.V=pair32(PW,PH);this.q=pair(w,h);this.B=tex(64,1,gl.RG32F,gl.NEAREST);this.W=tex(512,1,gl.R32F,gl.NEAREST);this.bd=new Float32Array(128);this.cur=new Float32Array(512);this.first=1;this.pk=[0,0,0];this.sa=0;this.sb=2;this.mo=1;this.n=0;this.spin=0;this.z=1;this.wait=0}
+ drop(){for(const x of[this.P,this.V,this.q])x.drop();gl.deleteTexture(this.B);gl.deleteTexture(this.W)}
+ step(dt){const up=[S.kick,S.snap,S.tick].map((v,i)=>{const r=Math.max(0,v-this.pk[i]);this.pk[i]=v;return r});for(let i=0;i<64;i++){this.bd[i*2]=S.band[i];this.bd[i*2+1]=S.hit[i]}put(this.B,64,1,gl.RG,this.bd);
+  const w=smooth(S.wave,10),kk=1-Math.exp(-dt/.014),idle=1-S.loud;let m=0;for(let i=0;i<512;i++){this.cur[i]+=(w[i]+idle*.4*Math.sin(i*.046+S.t*.4)-this.cur[i])*kk;m+=this.cur[i]**2}m=Math.sqrt(m/512);this.z+=((.42+.34*Math.min(1,m*2))/Math.max(.1,m)-this.z)*(1-Math.exp(-dt/.09));put(this.W,512,1,gl.RED,this.cur);
+  // Shatter picks a new figure every few kicks, in the middle of the break, so the change is part of the hit.
+  this.wait+=dt;if(this.k==='shatter'){if(up[0]>.25&&this.wait>1.1){this.wait=0;this.sa=this.sb;this.sb=(this.sb+1+(this.n++*2)%4)%6;this.mo=0}this.mo=Math.min(1,this.mo+dt*9)}this.spin+=dt*(.12+.55*S.mi+.9*S.snap);
+  const u={P:this.P.a,V:this.V.a,B:this.B,W:this.W,kick:S.kick,snap:S.snap,tick:S.tick,lo:S.lo,mi:S.mi,hi:S.hi,uk:up[0],us:up[1],ut:up[2],loud:S.loud,sa:this.k==='strand'?this.z*.95:this.sa,sb:this.sb,mo:this.mo,spin:this.spin,asp:this.asp,first:this.first};
+  const n=dt>.02?2:1;for(let i=0;i<n;i++){const e=i?{uk:0,us:0,ut:0}:{};pass(this.K.vel,this.V.b,{...u,...e,P:this.P.a,V:this.V.a,dt:dt/n});this.V.flip();pass(this.K.pos,this.P.b,{...u,...e,P:this.P.a,V:this.V.a,dt:dt/n});this.P.flip()}this.first=0;
+  const q=this.q,cnt=Math.round(PW*PH*Math.min(1,Math.max(.22,q.w*q.h/900000))),keep=this.K.keep?Math.pow(this.K.keep,dt*60/1.6):0;pass(FADE,q.b,{Q:q.a,keep});q.flip();into(q.a);add();use(DOT,{P:this.P.a,V:this.V.a,asp:this.asp,px:Math.max(1,q.h/620),glow:(q.w*q.h/900000)*(PW*PH/cnt)*this.K.glow*(1-keep*.8)/Math.max(1,q.h/620)**2});gl.drawArrays(gl.POINTS,0,cnt)}
+ draw(){pass(SHOW,null,{Q:this.q.a,hit:Math.min(1,S.kick+S.snap)})}}
+
+const dust=k=>class extends Dust{constructor(w,h){super(k,w,h)}};
+const KIND={sail:Sail,burn:Burn,reactor:Reactor,plume:Plume,shatter:dust('shatter'),orbit:dust('orbit'),strand:dust('strand'),magnet:dust('magnet')};let live=null;
 // One frame. L and R are the last 2,048 samples on each side, on is whether anything is playing, and colors are dark, main, bright.
 function draw(name,{dt,L,R,on,rate,sens,colors,w,h}){
   inp[0].set(L);inp[1].set(R);S.rate=rate;dt=Math.max(.001,Math.min(.034,dt));hear(dt,on,sens);

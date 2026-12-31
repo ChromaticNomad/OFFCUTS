@@ -1,7 +1,7 @@
 {
-  "version": "2.11.2",
+  "version": "2.12.0",
   "electron": "45.8.2",
-  "sha256": "a7e90f4c197077560bb481bb991a0f0efb413e30d703044f7c6890f7da3cf217",
-  "size": 192900,
-  "notes": "Hide or show songs and projects deleted from [untitled], in the three-dot menu."
+  "sha256": "f56787be53e470c15cb796e65eea899fea1a3f5f14e08145feb6508ebef4bc04",
+  "size": 196123,
+  "notes": "Four new dust visualizers, Stereo moved to Analyze, and a toggle that hides deleted songs."
 }

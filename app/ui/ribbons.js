@@ -1,8 +1,8 @@
-/* Silk, Halo and Tide: slow, glowing scenes in the spirit of old handheld music players.
+/* Silk and Halo: slow, glowing scenes in the spirit of old handheld music players.
    The pictures are worked out per pixel on the graphics card. This file holds those programs and the listening behind them,
    and viz.js draws them. */
 window.ribbons = (() => {
-// Shared by all three. flow: a clock that runs faster in busy music. low, mid, high: how loud each part is against the
+// Shared by both. flow: a clock that runs faster in busy music. low, mid, high: how loud each part is against the
 // song's own average, where .5 is normal. kick: 1 on a hit, then fading. prev: the last four seconds of sound, newest first.
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
@@ -33,13 +33,6 @@ o=vec4(done(c,q),1.);}`,
 float tw=sin(a*2.+s)*.6+sin(a*3.-s*.8)*.4,wide=.10+.13*e.x,base=.56+.05*sin(a*3.+s*1.3)+.035*sin(a*5.-s)+e.x*.13-.05,px=1.6/res.y;vec3 g=vec3(0);
 for(int i=0;i<30;i++){float f=float(i)/29.*2.-1.,b=band(abs(f)*.85);float R=base+f*wide*tw+.045*sin(a*4.+f*2.6+s*1.7)*(.4+e.y)+b*.03*sin(a*9.+f*9.-s*3.);float d=abs(r-R);float w=smoothstep(px*2.2,0.,d)*.30+.0016/(d+.006);g+=mix(c2,c3,.35+.5*abs(f))*w*(.45+.7*b);}
 c+=g*(.5+.25*e.w);float in_=smoothstep(base+.02,base-.4,r);c+=mix(c2,c3,.3)*(.07+.1*low)*in_+c3*.05*kick*exp(-r*r*7.);c+=c2*.16*(.4+low)*exp(-abs(r-base)*5.5);
-o=vec4(done(c,q),1.);}`,
-  // Tide: glassy waves, one behind the other. Each hit enters at the right and rolls across.
-  tide: HEAD + `void main(){vec2 q=gl_FragCoord.xy/res*2.-1.,p=vec2(q.x*res.x/res.y,q.y);float A=res.x/res.y;vec3 c=sky(p*vec2(1.,.8)-vec2(0.,.1));vec2 sun=vec2(.55*A*.6,.34+.04*sin(t*.2));float r=length(p-sun);c+=mix(c2,c3,.75)*(.32*exp(-r*r*9.)+.16*smoothstep(.27+.05*low,.24+.05*low,r))*(.7+.45*low);
-for(int i=0;i<6;i++){float f=float(i),z=f/5.,sp=(.5+z*.7);vec4 e=soft((A-p.x)*(.24-.09*z)+(1.-z)*.05);float s=flow*sp+f*2.3;float y=.12-z*.86+(.075+.03*z)*sin(p.x*(1.5-.35*z)+s)+.035*sin(p.x*(3.1-.7*z)+s*1.6)+e.x*(.20+.14*z)*(.55+.45*sin(p.x*1.2+s*.8+f));
- float raw=y-p.y,aa=1.5/res.y,d=max(raw,0.);float in_=smoothstep(-aa,aa,raw);vec3 body=mix(mix(c2,c3,.30),dark*.6,smoothstep(0.,.55,d)*.92);float fold=.5+.5*sin(d*(26.-10.*z)-p.x*(1.6+.4*f)+s*1.4+2.*sin(p.x*.9+s));body+=c3*pow(fold,10.)*exp(-d*5.)*(.10+.30*e.z);
- float gl2=pow(.5+.5*sin(p.x*(1.1+.2*f)-s*1.2+d*5.+f),7.);body+=c3*gl2*.17*exp(-d*4.5);body+=c3*.10*exp(-abs(p.x-sun.x+.12*sin(d*22.+s*3.))*5.)*exp(-d*3.);
- c=mix(c,body,in_*(.62*exp(-d*1.9)+.16+.12*z));c+=mix(c2,c3,.6)*in_*exp(-d*16.)*(.10+.22*e.x)+c3*exp(-abs(raw)*200.)*(.10+.30*e.w+.12*(.5+.5*sin(p.x*1.4-s*1.7+f*2.)));}
 o=vec4(done(c,q),1.);}`,
 };
 // LONG: moments of sound kept, 60 a second. trail: those moments, ready for the graphics card.

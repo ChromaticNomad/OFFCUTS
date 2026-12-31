@@ -20,7 +20,7 @@ let W = 0, H = 0, last = 0, raf = 0, wake = 0, cover = null, coverPal = null;
 //   gain       the volume, for this player's own sound
 //   bins       where each of the 96 bands starts in the frequency data
 let ctx, gain, pre, elSrc, mono, left, right, dB, prevDb, bins;
-// late and heard: the same sound held back until the speakers play it, for the five visualizers in pulse.js.
+// late and heard: the same sound held back until the speakers play it, for the visualizers in pulse.js.
 let late, heard; const HL = new Float32Array(2048), HR = new Float32Array(2048);
 // What every scene draws from, updated each frame: band levels, the waveform on each side, overall bass, mids and highs,
 // kick and snare pulses that fade from 1, hitK and hitS for the exact frame of a hit, and flow, a clock that runs faster
@@ -384,7 +384,7 @@ function build() {
   const mk = (w, h, wrapT) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(w * h)); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, wrapT]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; };
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.bindVertexArray(gl.createVertexArray());
   tex = { spec: mk(BANDS, 1, gl.CLAMP_TO_EDGE), wave: mk(WAVE, 1, gl.CLAMP_TO_EDGE), hist: mk(BANDS, HIST, gl.REPEAT), trail: gl.createTexture() };
-  // The sound of the last seconds for Silk, Halo and Tide. They blend between moments themselves, so no smoothing here.
+  // The sound of the last seconds for Silk and Halo. They blend between moments themselves, so no smoothing here.
   gl.bindTexture(gl.TEXTURE_2D, tex.trail); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
   fbo = null; return true;
 }
@@ -458,15 +458,15 @@ function melt() {
 }
 function mirror() { drift([6, 4, 8, 5, 10]); quad('mirror'); }
 
-// Silk, Halo and Tide come from ribbons.js, which also does their listening.
+// Silk and Halo come from ribbons.js, which also does their listening.
 function ribbon(name) {
   const r = ribbons.hear(A.bands, A.dt * (calm === 1 ? 1 : .5)); begin(); gl.bindTexture(gl.TEXTURE_2D, tex.trail);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, ribbons.LONG, 1, 0, gl.RGBA, gl.FLOAT, ribbons.trail); use(name, tex.trail, r); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
-/* Sail, Harp, Burn, Reactor and Plume come from pulse.js, which does its own listening.
+/* Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand and Magnet come from pulse.js, which does its own listening.
    sens holds the sensitivity chosen for each one in the right-click menu. 1 is normal.
    sharp lowers the resolution a step at a time when the graphics card can't keep up, and pace is the recent time per frame. */
-const PULSE = { sail: 'Sail', harp: 'Harp', burn: 'Burn', reactor: 'Reactor', plume: 'Plume' }, sens = { ...store.get('sens', {}) }; let kit = null, sharp = 1, pace = .012;
+const PULSE = { sail: 'Sail', burn: 'Burn', reactor: 'Reactor', plume: 'Plume', shatter: 'Shatter', orbit: 'Orbit', strand: 'Strand', magnet: 'Magnet' }, sens = { ...store.get('sens', {}) }; let kit = null, sharp = 1, pace = .012;
 const sensOf = k => { const v = +sens[k]; return v >= .25 && v <= 3 ? v : 1; };
 function pulseScene(name) {
   // Bluetooth headphones play late. Hold the picture back by the same amount, but only for sound that Offcuts itself plays.
@@ -476,25 +476,26 @@ function pulseScene(name) {
   kit.draw(name, { dt: A.dt, L: HL, R: HR, on: live(), rate: ctx.sampleRate, sens: sensOf(name) * calm, colors: pal(), w: deep.width, h: deep.height });
 }
 // Every scene: its name in the toolbar and its function. A 1 means it needs the graphics card.
-const SCENES = { bars: ['Bars', bars], scope: ['Waveform', scope], stereo: ['Stereo', stereo], ring: ['Ring', ring], particles: ['Particles', dust, 1], terrain: ['Terrain', terrain, 1], tunnel: ['Tunnel', () => quad('tunnel'), 1], galaxy: ['Galaxy', galaxy, 1], melt: ['Melt', melt, 1], mirror: ['Kaleidoscope', mirror, 1],
-  silk: ['Silk', () => ribbon('silk'), 1], halo: ['Halo', () => ribbon('halo'), 1], tide: ['Tide', () => ribbon('tide'), 1] };
+const SCENES = { bars: ['Bars', bars], scope: ['Waveform', scope], ring: ['Ring', ring], particles: ['Particles', dust, 1], terrain: ['Terrain', terrain, 1], tunnel: ['Tunnel', () => quad('tunnel'), 1], galaxy: ['Galaxy', galaxy, 1], melt: ['Melt', melt, 1], mirror: ['Kaleidoscope', mirror, 1],
+  silk: ['Silk', () => ribbon('silk'), 1], halo: ['Halo', () => ribbon('halo'), 1] };
 for (const [k, n] of Object.entries(PULSE)) SCENES[k] = [n, () => pulseScene(k), 1];
 // The Analyze views join the list, with their own group in the toolbar.
 for (const [k, [n, draw]] of Object.entries(analysis.views)) SCENES[k] = [n, () => { clear(); draw(g, W, H, A, live(), source === 'app'); }, 0, draw];
 // Analyze keeps its controls on screen, so draw a full-window view in the space between the toolbar and the player.
-function between(draw) {
-  clear(); const all = H, top = $('vizBar').offsetHeight, bottom = $('deck').hidden ? 0 : $('deck').offsetHeight;
+// keep leaves the last frame in place, for views that fade it out themselves to leave a trail.
+function between(draw, keep) {
+  if (!keep) clear(); const all = H, top = $('vizBar').offsetHeight, bottom = $('deck').hidden ? 0 : $('deck').offsetHeight;
   H = Math.max(160, all - top - bottom); g.save(); g.translate(0, top);
   try { draw(); } finally { g.restore(); H = all; }
 }
-// Spectrogram and Meters are drawn in this file, but they are for studying a song, so they sit with the Analyze views.
-for (const [k, n, draw] of [['waterfall', 'Spectrogram', waterfall], ['meters', 'Meters', meters]]) SCENES[k] = [n, () => between(draw), 0, draw];
+// Stereo, Spectrogram and Meters are drawn in this file, but they are for studying a song, so they sit with the Analyze views.
+for (const [k, n, draw] of [['stereo', 'Stereo', stereo], ['waterfall', 'Spectrogram', waterfall], ['meters', 'Meters', meters]]) SCENES[k] = [n, () => between(draw, draw === stereo), 0, draw];
 const studying = k => !!SCENES[k]?.[3], lastOf = { study: store.get('study', 'report'), show: store.get('show', 'bars') };
-// The last visualizer used may since have moved to Analyze.
-if (studying(lastOf.show)) lastOf.show = 'bars';
+// The last visualizer used may since have moved to Analyze or been taken out.
+if (!SCENES[lastOf.show] || studying(lastOf.show)) lastOf.show = 'bars';
 
 /* ---------- Sensitivity ---------- */
-// Right-click one of the five to set how strongly it reacts. The slider works while the music plays, and each one keeps its own setting.
+// Right-click one of these to set how strongly it reacts. The slider works while the music plays, and each one keeps its own setting.
 const tune = $('tune'), dial = $('sens');
 function showSens() { const v = sensOf(scene); dial.value = v * 100; $('sensAt').textContent = Math.round(v * 100) + '%'; dial.setAttribute('aria-valuetext', $('sensAt').textContent); $('sensBack').disabled = v === 1; }
 function setSens(v) { sens[scene] = v; store.set('sens', sens); showSens(); }
@@ -511,7 +512,7 @@ tune.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { e.prevent
 /* ---------- Stage ---------- */
 // Fit both canvases to the window. Very sharp screens are limited to 1.5x to save work.
 function size() { const d = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; flat.width = W * d; flat.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); 
-  // The liquid ones do more work per dot, so on big screens they are drawn at up to about 1080p and scaled up.
+  // The pulse.js ones do more work per dot, so on big screens they are drawn at up to about 1080p and scaled up.
   const k = PULSE[scene] ? d * Math.min(1, Math.sqrt(2.1e6 / (W * d * H * d))) * sharp : d; deep.width = W * k; deep.height = H * k; clear(); }
 // Switch scene. If the graphics card cannot run it, explain and fall back to Bars.
 function pick(name, byHand = true) {
