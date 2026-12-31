@@ -1,6 +1,8 @@
 # Changes
 
-## 2.10.2
+## 2.11.0
+- Five new visualizers: Sail, Harp, Burn, Reactor and Plume. The song's own wave draws them, or its hits push a real string or liquid.
+- Right-click any of the five to set its sensitivity, from 25% to 300%. Each one remembers its own setting.
 - Spectrogram and Meters are now with the Analyze views, and fit between the controls there.
 - The arrow in the visualizer list comes after Kaleidoscope again.
 

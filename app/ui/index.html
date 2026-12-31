@@ -59,6 +59,13 @@
 <form id="noteBox" popover="manual"><b id="noteWhen"></b><input id="noteText" maxlength="500" placeholder="Type a note, then press Enter" aria-label="Note" autocomplete="off"><button class="quiet">Save</button><button type="button" id="noteCancel" class="drop" aria-label="Cancel">×</button></form>
 <section id="notes" popover="manual" aria-label="Notes"><button id="notesClose" class="quiet">Close</button><div></div></section>
 <div id="toast" role="status" hidden></div>
+<!-- Right-click on Sail, Harp, Burn, Reactor or Plume -->
+<div id="tune" popover="auto" role="group" aria-labelledby="tuneName">
+  <p id="tuneName"></p>
+  <label for="sens">Sensitivity <output id="sensAt" for="sens"></output></label>
+  <input id="sens" type="range" min="25" max="300" step="5">
+  <button id="sensBack" class="quiet">Reset to 100%</button>
+</div>
 <!-- Visualizers: one canvas for 2D scenes, one for graphics card scenes, and the toolbar -->
 <div id="stage" hidden>
   <canvas id="flat" aria-hidden="true"></canvas><canvas id="deep" aria-hidden="true" hidden></canvas>
@@ -118,6 +125,7 @@
 <script src="app.js"></script>
 <script src="analyze.js"></script>
 <script src="ribbons.js"></script>
+<script src="pulse.js"></script>
 <script src="viz.js"></script>
 <script src="status.js"></script>
 <script src="output.js"></script>

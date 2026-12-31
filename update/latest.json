@@ -1,7 +1,7 @@
 {
-  "version": "2.10.2",
+  "version": "2.11.0",
   "electron": "45.8.2",
-  "sha256": "e9188f06c35411f975bd8d03aa99cbf2e604b2ce2033680dc9ddb652ab39e236",
-  "size": 173404,
-  "notes": "Spectrogram and Meters moved to Analyze."
+  "sha256": "6a6530c417872d7d0d403a054ac2ac085a326a03c5c14d551a444fa9cd71244c",
+  "size": 191143,
+  "notes": "Five new visualizers with a right-click sensitivity slider, and Spectrogram and Meters moved to Analyze."
 }

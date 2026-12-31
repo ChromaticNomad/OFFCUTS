@@ -20,6 +20,7 @@ Three-dot menu > Output picks the speakers or headphones Offcuts plays through. 
 
 Visuals
 Press V, or use the three-dot menu. Up and Down change the visualizer, F is full screen, Escape closes.
+Right-click Sail, Harp, Burn, Reactor or Plume to change how strongly it reacts.
 The controls hide when the mouse is still. Some scenes move fast and pulse with the beat.
 Source picks what the visuals listen to: Offcuts, everything on this computer, or a microphone or interface input. Outside audio is only analysed, never recorded.
 

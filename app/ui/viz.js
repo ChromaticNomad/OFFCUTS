@@ -20,6 +20,8 @@ let W = 0, H = 0, last = 0, raf = 0, wake = 0, cover = null, coverPal = null;
 //   gain       the volume, for this player's own sound
 //   bins       where each of the 96 bands starts in the frequency data
 let ctx, gain, pre, elSrc, mono, left, right, dB, prevDb, bins;
+// late and heard: the same sound held back until the speakers play it, for the five visualizers in pulse.js.
+let late, heard; const HL = new Float32Array(2048), HR = new Float32Array(2048);
 // What every scene draws from, updated each frame: band levels, the waveform on each side, overall bass, mids and highs,
 // kick and snare pulses that fade from 1, hitK and hitS for the exact frame of a hit, and flow, a clock that runs faster
 // when the music is busy.
@@ -37,6 +39,8 @@ function setup() {
   left = new AnalyserNode(ctx, { fftSize: 2048 }); right = new AnalyserNode(ctx, { fftSize: 2048 });
   const split = ctx.createChannelSplitter(2);
   pre.connect(mono); pre.connect(split); split.connect(left, 0); split.connect(right, 1);
+  late = new DelayNode(ctx, { maxDelayTime: 1, channelCount: 2, channelCountMode: 'explicit' }); const split2 = ctx.createChannelSplitter(2); pre.connect(late); late.connect(split2);
+  heard = [0, 1].map(k => { const a = new AnalyserNode(ctx, { fftSize: 2048 }); split2.connect(a, k); return a; });
   analysis.attach(ctx, pre);
   dB = new Float32Array(mono.frequencyBinCount); prevDb = new Float32Array(BANDS);
   // Space the bands the way we hear: each covers the same musical distance, from 32 Hz to 16 kHz.
@@ -459,9 +463,22 @@ function ribbon(name) {
   const r = ribbons.hear(A.bands, A.dt * (calm === 1 ? 1 : .5)); begin(); gl.bindTexture(gl.TEXTURE_2D, tex.trail);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, ribbons.LONG, 1, 0, gl.RGBA, gl.FLOAT, ribbons.trail); use(name, tex.trail, r); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
+/* Sail, Harp, Burn, Reactor and Plume come from pulse.js, which does its own listening.
+   sens holds the sensitivity chosen for each one in the right-click menu. 1 is normal.
+   sharp lowers the resolution a step at a time when the graphics card can't keep up, and pace is the recent time per frame. */
+const PULSE = { sail: 'Sail', harp: 'Harp', burn: 'Burn', reactor: 'Reactor', plume: 'Plume' }, sens = { ...store.get('sens', {}) }; let kit = null, sharp = 1, pace = .012;
+const sensOf = k => { const v = +sens[k]; return v >= .25 && v <= 3 ? v : 1; };
+function pulseScene(name) {
+  // Bluetooth headphones play late. Hold the picture back by the same amount, but only for sound that Offcuts itself plays.
+  const wait = source === 'app' ? Math.min(.6, ctx.outputLatency || 0) : 0; if (Math.abs(late.delayTime.value - wait) > .02) late.delayTime.value = wait;
+  heard[0].getFloatTimeDomainData(HL); heard[1].getFloatTimeDomainData(HR);
+  pace += (gone - pace) * .03; if (pace > .0215 && sharp > .65 && A.t - autoAt > 2) { sharp -= .1; pace = .012; size(); }
+  kit.draw(name, { dt: A.dt, L: HL, R: HR, on: live(), rate: ctx.sampleRate, sens: sensOf(name) * calm, colors: pal(), w: deep.width, h: deep.height });
+}
 // Every scene: its name in the toolbar and its function. A 1 means it needs the graphics card.
 const SCENES = { bars: ['Bars', bars], scope: ['Waveform', scope], stereo: ['Stereo', stereo], ring: ['Ring', ring], particles: ['Particles', dust, 1], terrain: ['Terrain', terrain, 1], tunnel: ['Tunnel', () => quad('tunnel'), 1], galaxy: ['Galaxy', galaxy, 1], melt: ['Melt', melt, 1], mirror: ['Kaleidoscope', mirror, 1],
   silk: ['Silk', () => ribbon('silk'), 1], halo: ['Halo', () => ribbon('halo'), 1], tide: ['Tide', () => ribbon('tide'), 1] };
+for (const [k, n] of Object.entries(PULSE)) SCENES[k] = [n, () => pulseScene(k), 1];
 // The Analyze views join the list, with their own group in the toolbar.
 for (const [k, [n, draw]] of Object.entries(analysis.views)) SCENES[k] = [n, () => { clear(); draw(g, W, H, A, live(), source === 'app'); }, 0, draw];
 // Analyze keeps its controls on screen, so draw a full-window view in the space between the toolbar and the player.
@@ -476,15 +493,34 @@ const studying = k => !!SCENES[k]?.[3], lastOf = { study: store.get('study', 're
 // The last visualizer used may since have moved to Analyze.
 if (studying(lastOf.show)) lastOf.show = 'bars';
 
+/* ---------- Sensitivity ---------- */
+// Right-click one of the five to set how strongly it reacts. The slider works while the music plays, and each one keeps its own setting.
+const tune = $('tune'), dial = $('sens');
+function showSens() { const v = sensOf(scene); dial.value = v * 100; $('sensAt').textContent = Math.round(v * 100) + '%'; dial.setAttribute('aria-valuetext', $('sensAt').textContent); $('sensBack').disabled = v === 1; }
+function setSens(v) { sens[scene] = v; store.set('sens', sens); showSens(); }
+dial.oninput = () => setSens(dial.value / 100); $('sensBack').onclick = () => { setSens(1); dial.focus(); };
+document.addEventListener('contextmenu', e => {
+  if (!open || !PULSE[scene] || e.target.closest('#vizBar, #deck, [popover]')) return; e.preventDefault();
+  $('tuneName').textContent = PULSE[scene]; showSens(); if (!tune.matches(':popover-open')) tune.showPopover();
+  // Open at the pointer, or in the middle from the keyboard, and always inside the window.
+  const x = e.clientX || W / 2, y = e.clientY || H / 2; tune.style.left = Math.max(8, Math.min(x, W - tune.offsetWidth - 8)) + 'px'; tune.style.top = Math.max(8, Math.min(y, H - tune.offsetHeight - 8)) + 'px'; dial.focus({ focusVisible: false }); stir();
+});
+// Keys belong to the slider while it is open, so arrows don't skip songs or change the visualizer.
+tune.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); tune.hidePopover(); } }; tune.oncontextmenu = e => e.preventDefault();
+
 /* ---------- Stage ---------- */
 // Fit both canvases to the window. Very sharp screens are limited to 1.5x to save work.
-function size() { const d = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; flat.width = W * d; flat.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); deep.width = W * d; deep.height = H * d; clear(); }
+function size() { const d = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; flat.width = W * d; flat.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); 
+  // The liquid ones do more work per dot, so on big screens they are drawn at up to about 1080p and scaled up.
+  const k = PULSE[scene] ? d * Math.min(1, Math.sqrt(2.1e6 / (W * d * H * d))) * sharp : d; deep.width = W * k; deep.height = H * k; clear(); }
 // Switch scene. If the graphics card cannot run it, explain and fall back to Bars.
 function pick(name, byHand = true) {
   const follow = byHand || onPage(scene);
   if (!SCENES[name]) name = 'bars';
   if (SCENES[name][2] && !gl) { let ok = false; try { ok = build(); } catch (e) { console.error(e); gl = null; } if (!ok) { $('vizNote').textContent = "This one needs a graphics card with WebGL 2, and it isn't available."; name = 'bars'; } }
-  scene = name; store.set('scene', name); if (byHand) autoAt = A.t;
+  if (PULSE[name] && !kit) try { kit = pulse(gl); } catch (e) { console.error(e); $('vizNote').textContent = "This one needs a newer graphics card."; name = 'bars'; }
+  if (!PULSE[name]) kit?.free();
+  scene = name; store.set('scene', name); if (byHand) autoAt = A.t; pace = .012; if (tune.matches(':popover-open')) tune.hidePopover(); size();
   flat.hidden = !!SCENES[name][2]; deep.hidden = !flat.hidden; clear();
   // Only the group in use shows its buttons. The Analyze views keep the controls on screen, because people click in them.
   const s = studying(name); lastOf[s ? 'study' : 'show'] = name; store.set(s ? 'study' : 'show', name); document.body.classList.toggle('study', s); analysis.show(name);
@@ -515,24 +551,25 @@ addEventListener('resize', () => { if (open) paginate(); });
 // Go to the next or previous scene.
 const cycle = (d, byHand) => { const k = Object.keys(SCENES).filter(x => studying(x) === studying(scene)); pick(k[(k.indexOf(scene) + d + k.length) % k.length], byHand); };
 // One frame: measure the sound, change scene if auto-change is due, then draw.
+let gone = 0;
 function frame(t) {
   if (!open) return; raf = requestAnimationFrame(frame);
   // The first frame after opening can carry a time from just before it. Time must never run backwards here, so use a normal step.
-  const gone = (t - last) / 1000, dt = gone > 0 ? Math.min(.05, gone) : .016; last = t; listen(dt);
+  gone = (t - last) / 1000; if (!(gone > 0)) gone = .016; gone = Math.min(.1, gone); const dt = Math.min(.05, gone); last = t; listen(dt);
   // Wait up to four extra seconds for a kick, so the change lands on the beat.
   if (auto && !studying(scene) && A.t - autoAt > 30 && (A.hitK || A.t - autoAt > 34)) { autoAt = A.t; cycle(1, false); }
-  if (SCENES[scene][2] && !gl) return;
+  if (SCENES[scene][2] && !gl || PULSE[scene] && !kit) return;
   SCENES[scene][1]();
 }
 // Show the controls and cursor, then hide them after 2.6 seconds without movement.
 // While the three-dot menu is open they stay put.
-function stir() { document.body.classList.remove('still'); clearTimeout(wake); wake = setTimeout(() => { if (open && ($('menu').matches(':popover-open') || window.notesView?.writing || window.notesView?.isOpen)) return stir(); if (open && !studying(scene) && !$('vizBar').matches(':focus-within:has(:focus-visible)')) document.body.classList.add('still'); }, 2600); }
+function stir() { document.body.classList.remove('still'); clearTimeout(wake); wake = setTimeout(() => { if (open && ($('menu').matches(':popover-open') || tune.matches(':popover-open') || window.notesView?.writing || window.notesView?.isOpen)) return stir(); if (open && !studying(scene) && !$('vizBar').matches(':focus-within:has(:focus-visible)')) document.body.classList.add('still'); }, 2600); }
 // Open the visuals.
 function show() {
-  if (open) return; open = true; plug(source); listSources(); stage.hidden = false; document.body.classList.add('viz'); size(); pick(scene); autoAt = A.t; last = performance.now(); raf = requestAnimationFrame(frame); stir();
+  if (open) return; open = true; sharp = 1; plug(source); listSources(); stage.hidden = false; document.body.classList.add('viz'); size(); pick(scene); autoAt = A.t; last = performance.now(); raf = requestAnimationFrame(frame); stir();
 }
 // Close them. The microphone or system audio is released as well.
-function hide() { if (!open) return; open = false; turn++; if (source !== 'app') unplug(); cancelAnimationFrame(raf); clearTimeout(wake); if (document.fullscreenElement) document.exitFullscreen(); stage.hidden = true; document.body.classList.remove('viz', 'still', 'study'); $('more').focus({ focusVisible: false }); }
+function hide() { if (!open) return; open = false; turn++; if (tune.matches(':popover-open')) tune.hidePopover(); kit?.free(); if (source !== 'app') unplug(); cancelAnimationFrame(raf); clearTimeout(wake); if (document.fullscreenElement) document.exitFullscreen(); stage.hidden = true; document.body.classList.remove('viz', 'still', 'study'); $('more').focus({ focusVisible: false }); }
 const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
 // Build the toolbar and connect its buttons.
@@ -554,7 +591,7 @@ navigator.mediaDevices.addEventListener('devicechange', () => open && listSource
 document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 addEventListener('resize', () => open && size()); addEventListener('pointermove', () => open && stir()); addEventListener('keydown', () => open && stir());
 // The graphics card can reset, for example after sleep. Rebuild when it comes back.
-deep.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; }); deep.addEventListener('webglcontextrestored', () => { try { build(); } catch {} });
+deep.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = kit = null; }); deep.addEventListener('webglcontextrestored', () => { try { build(); if (PULSE[scene]) kit = pulse(gl); } catch {} });
 // What the rest of the player can use. _debug is only for testing.
 window.viz = {
   setVolume, setSink, track, pick, go, close: hide, wake: stir, get open() { return open; },
@@ -564,7 +601,7 @@ window.viz = {
     if (k === 'f') full(); else if (e.key === 'Escape') hide(); else if (e.target.tagName === 'SELECT' || SCENES[scene][3]?.page) return false; // Arrows scroll the text pages.
     else if (e.key === 'ArrowDown') cycle(1, true); else if (e.key === 'ArrowUp') cycle(-1, true); else return false; return true;
   },
-  _debug: { A, D, pick, get sink() { return ctx?.sinkId; }, get source() { return [source, !!stream, !!tap]; }, get gl() { return gl; } },
+  _debug: { A, D, get kit() { return kit; }, sensOf, get sharp() { return sharp; }, pick, get sink() { return ctx?.sinkId; }, get source() { return [source, !!stream, !!tap]; }, get gl() { return gl; } },
 };
 // A song may already be playing when this file loads.
 if (now) track();
