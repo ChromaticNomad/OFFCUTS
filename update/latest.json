@@ -1,7 +1,7 @@
 {
-  "version": "2.14.3",
+  "version": "2.14.4",
   "electron": "45.8.2",
-  "sha256": "25b70e5d0facecf5899b20d32df9b445597cd509e8989471701e74715363b0de",
-  "size": 321028,
-  "notes": "The color picker no longer disappears when you use its dropper."
+  "sha256": "2aa38f926aba14e127d14d7be4364c4f56bcb16528d3ac8b3ec5c89adef9bac7",
+  "size": 321135,
+  "notes": "Versions now end in b, because Offcuts is still in beta."
 }
