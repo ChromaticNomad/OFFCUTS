@@ -210,8 +210,8 @@ function waterfall() {
   // The picture wraps around like a loop of tape, so it is drawn in two pieces.
   const s = W / 900; g.drawImage(fall.canvas, fallX, 0, 900 - fallX, ROWS, 0, 0, (900 - fallX) * s, H); if (fallX) g.drawImage(fall.canvas, 0, 0, fallX, ROWS, (900 - fallX) * s - .5, 0, fallX * s + .5, H);
   font(13); g.textAlign = 'left'; g.fillStyle = '#fff';
-  // Frequency labels.
-  for (const [f, n] of [[100, '100 Hz'], [1000, '1 kHz'], [10000, '10 kHz']]) { const y = H * (1 - Math.log(f / 32) / Math.log(500)); g.globalAlpha = .75; g.fillText(n, 14, y + 4); } g.globalAlpha = 1;
+  // Frequency labels, each on a dark backing so it reads over loud parts.
+  for (const [f, n] of [[100, '100 Hz'], [1000, '1 kHz'], [10000, '10 kHz']]) { const y = H * (1 - Math.log(f / 32) / Math.log(500)); g.fillStyle = '#000b'; g.fillRect(8, y - 11, g.measureText(n).width + 12, 21); g.fillStyle = '#eee'; g.fillText(n, 14, y + 4); }
 }
 // Meters: a needle for average loudness, and a bar with a held marker for peaks. One set per side.
 const M = [{ rms: -60, peak: -60, hold: -60, at: 0, clip: -9 }, { rms: -60, peak: -60, hold: -60, at: 0, clip: -9 }];
@@ -460,11 +460,21 @@ function ribbon(name) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, ribbons.LONG, 1, 0, gl.RGBA, gl.FLOAT, ribbons.trail); use(name, tex.trail, r); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 // Every scene: its name in the toolbar and its function. A 1 means it needs the graphics card.
-const SCENES = { bars: ['Bars', bars], scope: ['Waveform', scope], waterfall: ['Spectrogram', waterfall], meters: ['Meters', meters], stereo: ['Stereo', stereo], ring: ['Ring', ring], particles: ['Particles', dust, 1], terrain: ['Terrain', terrain, 1], tunnel: ['Tunnel', () => quad('tunnel'), 1], galaxy: ['Galaxy', galaxy, 1], melt: ['Melt', melt, 1], mirror: ['Kaleidoscope', mirror, 1],
+const SCENES = { bars: ['Bars', bars], scope: ['Waveform', scope], stereo: ['Stereo', stereo], ring: ['Ring', ring], particles: ['Particles', dust, 1], terrain: ['Terrain', terrain, 1], tunnel: ['Tunnel', () => quad('tunnel'), 1], galaxy: ['Galaxy', galaxy, 1], melt: ['Melt', melt, 1], mirror: ['Kaleidoscope', mirror, 1],
   silk: ['Silk', () => ribbon('silk'), 1], halo: ['Halo', () => ribbon('halo'), 1], tide: ['Tide', () => ribbon('tide'), 1] };
 // The Analyze views join the list, with their own group in the toolbar.
 for (const [k, [n, draw]] of Object.entries(analysis.views)) SCENES[k] = [n, () => { clear(); draw(g, W, H, A, live(), source === 'app'); }, 0, draw];
+// Analyze keeps its controls on screen, so draw a full-window view in the space between the toolbar and the player.
+function between(draw) {
+  clear(); const all = H, top = $('vizBar').offsetHeight, bottom = $('deck').hidden ? 0 : $('deck').offsetHeight;
+  H = Math.max(160, all - top - bottom); g.save(); g.translate(0, top);
+  try { draw(); } finally { g.restore(); H = all; }
+}
+// Spectrogram and Meters are drawn in this file, but they are for studying a song, so they sit with the Analyze views.
+for (const [k, n, draw] of [['waterfall', 'Spectrogram', waterfall], ['meters', 'Meters', meters]]) SCENES[k] = [n, () => between(draw), 0, draw];
 const studying = k => !!SCENES[k]?.[3], lastOf = { study: store.get('study', 'report'), show: store.get('show', 'bars') };
+// The last visualizer used may since have moved to Analyze.
+if (studying(lastOf.show)) lastOf.show = 'bars';
 
 /* ---------- Stage ---------- */
 // Fit both canvases to the window. Very sharp screens are limited to 1.5x to save work.
@@ -483,7 +493,7 @@ function pick(name, byHand = true) {
 /* The list of views is split into pages. A page ends at PER_PAGE buttons, or sooner when the window is too narrow for them.
    New views need no work here: add one to SCENES and a new page, with its arrow, appears when it is needed.
    The arrow after the list loads the next page. On the last page it flips and goes back. */
-const PER_PAGE = 12, flip = el('button', { id: 'flip', className: 'icon', onclick: () => turnPage(page === pages.length - 1 ? -1 : 1) }), back = el('button', { id: 'flipBack', className: 'icon', onclick: () => turnPage(-1) }), wide = {};
+const PER_PAGE = 10, flip = el('button', { id: 'flip', className: 'icon', onclick: () => turnPage(page === pages.length - 1 ? -1 : 1) }), back = el('button', { id: 'flipBack', className: 'icon', onclick: () => turnPage(-1) }), wide = {};
 for (const b of [flip, back]) b.innerHTML = '<svg viewBox="0 0 20 20"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>';
 let pages = [[]], page = 0;
 const onPage = name => !!pages[page]?.includes(name);

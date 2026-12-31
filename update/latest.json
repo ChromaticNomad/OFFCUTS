@@ -1,7 +1,7 @@
 {
-  "version": "2.10.1",
+  "version": "2.10.2",
   "electron": "45.8.2",
-  "sha256": "5360d0b0fe30dac92fc0cc53789a4f6d1f115ca61cc006748fdc93c106458a49",
-  "size": 173050,
-  "notes": "Fixed Silk, Halo and Tide turning black after reopening the visuals."
+  "sha256": "e9188f06c35411f975bd8d03aa99cbf2e604b2ce2033680dc9ddb652ab39e236",
+  "size": 173404,
+  "notes": "Spectrogram and Meters moved to Analyze."
 }

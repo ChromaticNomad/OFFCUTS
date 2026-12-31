@@ -1,5 +1,9 @@
 # Changes
 
+## 2.10.2
+- Spectrogram and Meters are now with the Analyze views, and fit between the controls there.
+- The arrow in the visualizer list comes after Kaleidoscope again.
+
 ## 2.10.1
 - Fixed: Silk, Halo and Tide could turn black after closing and reopening the visuals.
 
