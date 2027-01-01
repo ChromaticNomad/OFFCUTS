@@ -1,7 +1,7 @@
 {
-  "version": "2.15.0",
+  "version": "2.16.0",
   "electron": "45.8.2",
-  "sha256": "96a89ecb4714e2ee99c7ad03b687cfd63ba6501b6da6592f94e4b87358f0ac5d",
-  "size": 359070,
-  "notes": "Visualizers hear kicks, snares and hats separately, and harder hits move them more."
+  "sha256": "0f4becbb436d3782225a177b68d1f0cb53b8d0fe1102ba69b670281f3324ae7f",
+  "size": 371940,
+  "notes": "New visualizer: Wire body, a form of fine white lines that stretches and tears with the drums."
 }

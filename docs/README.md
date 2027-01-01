@@ -102,15 +102,15 @@ Nothing is measured until you ask. The advice uses Spotify's published loudness 
 
 ## Visuals
 
-![The nineteen visualizers](images/visuals.png)
+![The twenty visualizers](images/visuals.png)
 
-Left to right, top to bottom: Bars, Waveform, Ring, Particles, Terrain, Tunnel, Galaxy, Melt, Kaleidoscope, Silk, Halo, Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand, Magnet. The arrow after the list shows the next page, and flips to go back. All of them move with the kicks and snares, and harder hits move them more. They can follow Offcuts, a microphone or audio input, or everything the computer is playing.
+Left to right, top to bottom: Bars, Waveform, Ring, Particles, Terrain, Tunnel, Galaxy, Melt, Kaleidoscope, Silk, Halo, Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand, Magnet, Wire body. The arrow after the list shows the next page, and flips to go back. All of them move with the kicks and snares, and harder hits move them more. They can follow Offcuts, a microphone or audio input, or everything the computer is playing.
 
 ### Sensitivity
 
 ![The sensitivity slider over Burn](images/sensitivity.png)
 
-Right-click Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand or Magnet to set how strongly it reacts, from 25% to 300%. Higher lets quieter hits through and makes every hit land harder. Each one remembers its own setting.
+Right-click Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand, Magnet or Wire body to set how strongly it reacts, from 25% to 300%. Higher lets quieter hits through and makes every hit land harder. Each one remembers its own setting.
 
 ## Updates
 

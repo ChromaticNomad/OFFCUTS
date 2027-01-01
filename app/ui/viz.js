@@ -469,7 +469,13 @@ function ribbon(name) {
 /* Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand and Magnet come from pulse.js. It follows the pitches and the wave itself, and is given the drums.
    sens holds the sensitivity chosen for each one in the right-click menu. 1 is normal.
    sharp lowers the resolution a step at a time when the graphics card can't keep up, and pace is the recent time per frame. */
-const PULSE = { sail: 'Sail', burn: 'Burn', reactor: 'Reactor', plume: 'Plume', shatter: 'Shatter', orbit: 'Orbit', strand: 'Strand', magnet: 'Magnet' }, sens = { ...store.get('sens', {}) }; let kit = null, sharp = 1, pace = .012;
+const PULSE = { sail: 'Sail', burn: 'Burn', reactor: 'Reactor', plume: 'Plume', shatter: 'Shatter', orbit: 'Orbit', strand: 'Strand', magnet: 'Magnet', wire: 'Wire body' }, sens = { ...store.get('sens', {}) }; let kit = null, sharp = 1, pace = .012;
+// One kit for all of these. Wire body has a file of its own (wire.js), so it is built when it is picked and cleared away after.
+function kits() {
+  const dust = pulse(gl); let body = null; const drop = () => { body?.free(); body = null; };
+  return { ready(name) { if (name === 'wire') body ||= wire(gl); else drop(); }, free() { dust.free(); drop(); }, get S() { return body ? body.S : dust.S; },
+    draw(name, o) { if (!body) return dust.draw(name, o); body.draw({ ...o, sens: o.sens / calm, calm }); } };
+}
 const sensOf = k => { const v = +sens[k]; return v >= .25 && v <= 3 ? v : 1; };
 function pulseScene(name) {
   // Bluetooth headphones play late. Hold the picture back by the same amount, but only for sound that Offcuts itself plays.
@@ -523,7 +529,7 @@ function size() { const d = under ? 1 : Math.min(devicePixelRatio || 1, 1.5); W 
 function mount(name) {
   if (!SCENES[name]) name = 'bars';
   if (SCENES[name][2] && !gl) { let ok = false; try { ok = build(); } catch (e) { console.error(e); gl = null; } if (!ok) { $('vizNote').textContent = "This one needs a graphics card with WebGL 2, and it isn't available."; name = 'bars'; } }
-  if (PULSE[name] && !kit) try { kit = pulse(gl); } catch (e) { console.error(e); $('vizNote').textContent = "This one needs a newer graphics card."; name = 'bars'; }
+  if (PULSE[name]) try { kit ||= kits(); kit.free(); kit.ready(name); } catch (e) { console.error(e); $('vizNote').textContent = "This one needs a newer graphics card."; name = 'bars'; }
   if (!PULSE[name]) kit?.free();
   scene = name; pace = .012; size(); flat.hidden = !!SCENES[name][2]; deep.hidden = !flat.hidden; clear(); return name;
 }
@@ -621,7 +627,7 @@ navigator.mediaDevices.addEventListener('devicechange', () => open && listSource
 document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 addEventListener('resize', () => (open || under) && size()); addEventListener('pointermove', () => open && stir()); addEventListener('keydown', () => open && stir());
 // The graphics card can reset, for example after sleep. Rebuild when it comes back.
-deep.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = kit = null; }); deep.addEventListener('webglcontextrestored', () => { try { build(); if (PULSE[scene]) kit = pulse(gl); } catch {} });
+deep.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = kit = null; }); deep.addEventListener('webglcontextrestored', () => { try { build(); if (PULSE[scene]) { kit = kits(); kit.ready(scene); } } catch {} });
 // What the rest of the player can use. _debug is only for testing.
 window.viz = {
   setVolume, setSink, track, pick, go, close: hide, wake: stir, setBehind, get behind() { return { on: backOn, name: backName, running: under }; },
