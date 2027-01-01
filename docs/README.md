@@ -104,7 +104,7 @@ Nothing is measured until you ask. The advice uses Spotify's published loudness 
 
 ![The nineteen visualizers](images/visuals.png)
 
-Left to right, top to bottom: Bars, Waveform, Ring, Particles, Terrain, Tunnel, Galaxy, Melt, Kaleidoscope, Silk, Halo, Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand, Magnet. The arrow after the list shows the next page, and flips to go back. They can follow Offcuts, a microphone or audio input, or everything the computer is playing.
+Left to right, top to bottom: Bars, Waveform, Ring, Particles, Terrain, Tunnel, Galaxy, Melt, Kaleidoscope, Silk, Halo, Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand, Magnet. The arrow after the list shows the next page, and flips to go back. All of them move with the kicks and snares, and harder hits move them more. They can follow Offcuts, a microphone or audio input, or everything the computer is playing.
 
 ### Sensitivity
 

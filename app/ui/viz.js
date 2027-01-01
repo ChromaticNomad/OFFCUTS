@@ -20,15 +20,18 @@ let W = 0, H = 0, last = 0, raf = 0, wake = 0, cover = null, coverPal = null;
 //   left/right measure the waveform on each side
 //   gain       the volume, for this player's own sound
 //   bins       where each of the 96 bands starts in the frequency data
-let ctx, gain, pre, elSrc, mono, left, right, dB, prevDb, bins;
+let ctx, gain, pre, elSrc, mono, left, right, dB, bins;
 // late and heard: the same sound held back until the speakers play it, for the visualizers in pulse.js.
 let late, heard; const HL = new Float32Array(2048), HR = new Float32Array(2048);
 // What every scene draws from, updated each frame: band levels, the waveform on each side, overall bass, mids and highs,
-// kick and snare pulses that fade from 1, hitK and hitS for the exact frame of a hit, and flow, a clock that runs faster
+// kick and snare pulses that start at how hard the drum was hit and then fade, hitK and hitS for the exact frame of a hit, and flow, a clock that runs faster
 // when the music is busy.
 const A = { bands: new Float32Array(BANDS), L: new Float32Array(2048), R: new Float32Array(2048), low: 0, mid: 0, high: 0, kick: 0, snare: 0, hitK: false, hitS: false, flow: 0, t: 0, dt: 0, level: 0 };
-// Recent averages, used for automatic gain and for spotting hits.
-const ref = { peak: 0.5, k: 0, s: 0, lastK: 0, lastS: 0 };
+// The loudest recent moment, used for automatic gain.
+const ref = { peak: 0.5 };
+// The drum listeners (ears.js). ear listens for most scenes. earLate hears what the speakers are playing at this moment, for the
+// scenes in pulse.js.
+const ear = ears(), earLate = ears();
 // Build the audio engine the first time it is needed.
 // asleep: get everything ready but leave the speakers alone. Nothing sounds until the next call wakes it.
 function setup(asleep) {
@@ -44,7 +47,7 @@ function setup(asleep) {
   late = new DelayNode(ctx, { maxDelayTime: 1, channelCount: 2, channelCountMode: 'explicit' }); const split2 = ctx.createChannelSplitter(2); pre.connect(late); late.connect(split2);
   heard = [0, 1].map(k => { const a = new AnalyserNode(ctx, { fftSize: 2048 }); split2.connect(a, k); return a; });
   analysis.attach(ctx, pre);
-  dB = new Float32Array(mono.frequencyBinCount); prevDb = new Float32Array(BANDS);
+  dB = new Float32Array(mono.frequencyBinCount);
   // Space the bands the way we hear: each covers the same musical distance, from 32 Hz to 16 kHz.
   const top = Math.min(16000, ctx.sampleRate * 0.45), hz = ctx.sampleRate / mono.fftSize;
   bins = Array.from({ length: BANDS + 1 }, (_, i) => 32 * (top / 32) ** (i / BANDS) / hz);
@@ -105,7 +108,7 @@ function dbAt(x) { const i = Math.floor(x), f = x - i; return dB[i] * (1 - f) + 
 function sound(b, quiet) { for (let i = 0; i < b.length; i++) if (Number.isNaN(b[i]) || b[i] === Infinity) b[i] = quiet; }
 function listen(dt) {
   mono.getFloatFrequencyData(dB); left.getFloatTimeDomainData(A.L); right.getFloatTimeDomainData(A.R); sound(dB, -Infinity); sound(A.L, 0); sound(A.R, 0);
-  let max = 0, fluxK = 0, fluxS = 0;
+  let max = 0;
   for (let i = 0; i < BANDS; i++) {
     // Take the loudest frequency inside each band.
     const a = bins[i], b = bins[i + 1]; let v = dbAt((a + b) / 2);
@@ -113,9 +116,6 @@ function listen(dt) {
     if (!isFinite(v)) v = -160;
     // Turn decibels into a 0 to 1 level, with a small lift for the treble, which is naturally quieter.
     v = Math.max(0, Math.min(1.2, (v + 88 + i * 0.14) / 68));
-    // rise: how much louder than last frame. Adding these up over the bass finds kicks, and over the upper mids finds snares.
-    const rise = Math.max(0, v - prevDb[i]); prevDb[i] = v;
-    if (i < 22) fluxK += rise; else if (i > 40 && i < 78) fluxS += rise;
     max = Math.max(max, v);
     // Rise quickly, fall slowly.
     const n = Math.min(1, v / ref.peak) ** 1.7;
@@ -126,12 +126,8 @@ function listen(dt) {
   const avg = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += A.bands[i]; return s / (b - a); };
   A.low = avg(2, 22); A.mid = avg(22, 60); A.high = avg(60, 94); A.level = (A.low + A.mid + A.high) / 3;
   A.t += dt; A.dt = dt; A.flow += dt * (0.12 + A.low * 0.9 + A.mid * 0.5) * calm;
-  // Onsets: a jump well above the recent average. The short gap lets fast breaks through.
-  A.hitK = fluxK > 1.2 && fluxK > ref.k * 2.2 && A.t - ref.lastK > 0.09;
-  A.hitS = fluxS > 2 && fluxS > ref.s * 2.2 && A.t - ref.lastS > 0.07;
-  if (A.hitK) ref.lastK = A.t; if (A.hitS) ref.lastS = A.t;
-  const s = 1 - Math.exp(-dt * 4); ref.k += (fluxK - ref.k) * s; ref.s += (fluxS - ref.s) * s;
-  A.kick = A.hitK ? 1 : A.kick * Math.exp(-dt * 7); A.snare = A.hitS ? 1 : A.snare * Math.exp(-dt * 10);
+  // The drums. Each hit keeps its own strength, so a ghost note moves less than a big snare.
+  const e = ear.hear(A.L, A.R, ctx.sampleRate, dt); A.hitK = e.hitK; A.hitS = e.hitS; A.kick = e.kick; A.snare = e.snare;
 }
 
 /* ---------- Colour ---------- */
@@ -465,12 +461,12 @@ function melt() {
 }
 function mirror() { drift([6, 4, 8, 5, 10]); quad('mirror'); }
 
-// Silk and Halo come from ribbons.js, which also does their listening.
+// Silk and Halo come from ribbons.js. It follows the bass, mids and highs itself, and is given the kick.
 function ribbon(name) {
-  const r = ribbons.hear(A.bands, A.dt * (calm === 1 ? 1 : .5)); begin(); gl.bindTexture(gl.TEXTURE_2D, tex.trail);
+  const r = ribbons.hear(A.bands, A.dt * (calm === 1 ? 1 : .5), A.kick * calm); begin(); gl.bindTexture(gl.TEXTURE_2D, tex.trail);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, ribbons.LONG, 1, 0, gl.RGBA, gl.FLOAT, ribbons.trail); use(name, tex.trail, r); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
-/* Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand and Magnet come from pulse.js, which does its own listening.
+/* Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand and Magnet come from pulse.js. It follows the pitches and the wave itself, and is given the drums.
    sens holds the sensitivity chosen for each one in the right-click menu. 1 is normal.
    sharp lowers the resolution a step at a time when the graphics card can't keep up, and pace is the recent time per frame. */
 const PULSE = { sail: 'Sail', burn: 'Burn', reactor: 'Reactor', plume: 'Plume', shatter: 'Shatter', orbit: 'Orbit', strand: 'Strand', magnet: 'Magnet' }, sens = { ...store.get('sens', {}) }; let kit = null, sharp = 1, pace = .012;
@@ -480,7 +476,8 @@ function pulseScene(name) {
   const wait = source === 'app' ? Math.min(.6, ctx.outputLatency || 0) : 0; if (Math.abs(late.delayTime.value - wait) > .02) late.delayTime.value = wait;
   heard[0].getFloatTimeDomainData(HL); heard[1].getFloatTimeDomainData(HR); sound(HL, 0); sound(HR, 0);
   pace += (gone - pace) * .03; if (pace > .0215 && sharp > .65 && A.t - autoAt > 2) { sharp -= .1; pace = .012; size(); }
-  kit.draw(name, { dt: A.dt, L: HL, R: HR, on: live(), rate: ctx.sampleRate, sens: sensOf(name) * calm, colors: pal(), w: deep.width, h: deep.height });
+  const drums = earLate.hear(HL, HR, ctx.sampleRate, A.dt, sensOf(name) * calm);
+  kit.draw(name, { drums, dt: A.dt, L: HL, R: HR, on: live(), rate: ctx.sampleRate, sens: sensOf(name) * calm, colors: pal(), w: deep.width, h: deep.height });
 }
 // Every scene: its name in the toolbar and its function. A 1 means it needs the graphics card.
 const SCENES = { bars: ['Bars', bars], scope: ['Waveform', scope], ring: ['Ring', ring], particles: ['Particles', dust, 1], terrain: ['Terrain', terrain, 1], tunnel: ['Tunnel', () => quad('tunnel'), 1], galaxy: ['Galaxy', galaxy, 1], melt: ['Melt', melt, 1], mirror: ['Kaleidoscope', mirror, 1],

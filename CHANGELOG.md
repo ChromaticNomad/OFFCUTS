@@ -2,6 +2,12 @@
 
 Offcuts is in beta, which the b after each version stands for.
 
+## 2.15.0b
+- Visualizers hear the drums. Kicks, snares and hats are now picked out separately, tuned on breakbeats with a heavy sub underneath, where a long bass note used to be taken for a kick.
+- A hit moves the picture as hard as it was played. Before, in Bars, Ring, Particles and the other original visualizers, a ghost note counted as much as the main snare.
+- They react sooner after each hit, and the same way on 60 Hz and faster screens.
+- Sail, Burn and the six after it flash at most three times a second, however fast the snares are. Movement still follows every hit.
+
 ## 2.14.5b
 - Sync: a stalled connection no longer leaves it stuck, and Stop works at once. One oddly formed song no longer ends the whole sync. An incomplete answer from [untitled] no longer marks a project's songs as deleted, and a song listed twice is no longer announced as new every time.
 - A damaged library index is replaced by its backup. Before, it could keep the app from opening. The library also recovers if its folder is deleted while the app is open.

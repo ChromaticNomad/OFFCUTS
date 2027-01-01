@@ -23,6 +23,7 @@ Visuals
 Press V, or use the three-dot menu. Up and Down change the visualizer, F is full screen, Escape closes.
 Right-click Sail, Burn, Reactor, Plume, Shatter, Orbit, Strand or Magnet to change how strongly it reacts.
 The controls hide when the mouse is still. Some scenes move fast and pulse with the beat.
+The visuals pick out the kicks and snares, and harder hits move them more.
 Source picks what the visuals listen to: Offcuts, everything on this computer, or a microphone or interface input. Outside audio is only analysed, never recorded.
 
 Analyze
@@ -54,6 +55,6 @@ Offcuts looks for a new version at launch and every four hours, and installs it 
 If a new version will not open, Offcuts goes back to the one before it. Music, sign-in and settings are not touched.
 
 Reading the code
-Every file in the app folder is commented. Start with main.js (the app itself), boot.js and update.js (starting and updating), then sync.js (downloads), ui\app.js (the player), ui\viz.js (the visuals), and ui\analyze.js with ui\measure.js (the analysis).
+Every file in the app folder is commented. Start with main.js (the app itself), boot.js and update.js (starting and updating), then sync.js (downloads), ui\app.js (the player), ui\viz.js (the visuals) with ui\ears.js (hearing the drums), and ui\analyze.js with ui\measure.js (the analysis).
 
 The app never deletes, edits or uploads anything on [untitled].

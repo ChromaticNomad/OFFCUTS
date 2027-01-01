@@ -6,7 +6,7 @@ if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffe
 /* ---------- Listening ----------
    S.wave is the piece of the song playing right now, lined up with the last one so its shape holds still on screen.
    S.band is how loud each of 64 pitches is, low to high. S.hit is how hard each pitch just started. Both rise within one frame. */
-const NB=64,FN=2048,S={wave:new Float32Array(512),band:new Float32Array(NB),slow:new Float32Array(NB),hit:new Float32Array(NB),lo:0,mi:0,hi:0,kick:0,snap:0,tick:0,loud:0,t:0,rate:48000};
+const NB=64,FN=2048,S={wave:new Float32Array(512),band:new Float32Array(NB),slow:new Float32Array(NB),hit:new Float32Array(NB),lo:0,mi:0,hi:0,kick:0,snap:0,tick:0,loud:0,glow:0,litAt:-9,t:0,rate:48000};
 const inp=[new Float32Array(FN),new Float32Array(FN)],re=new Float32Array(FN),im=new Float32Array(FN),win=Float32Array.from({length:FN},(_,i)=>{const x=i/FN;return x<.72?.5-.5*Math.cos(Math.PI*x/.72):.5+.5*Math.cos(Math.PI*(x-.72)/.28)});
 const cs=Float32Array.from({length:FN/2},(_,i)=>Math.cos(2*Math.PI*i/FN)),sn=Float32Array.from({length:FN/2},(_,i)=>-Math.sin(2*Math.PI*i/FN));
 // Splits the sound into frequencies. The window leans towards the newest sound, so hits show up sooner.
@@ -15,7 +15,7 @@ function fft(){for(let i=1,j=0;i<FN;i++){let b=FN>>1;for(;j&b;b>>=1)j^=b;j^=b;if
 let peakDb=-30,peakW=.2;const last=new Float32Array(64),mixd=new Float32Array(FN);
 /* sens is the sensitivity from the right-click menu, 1 being normal. Turned up, quieter hits count and every hit lands harder.
    Turned down, only the big ones get through. It changes how the song is heard, so each visualizer keeps its own way of moving. */
-function hear(dt,on,sens){
+function hear(dt,on,sens,drums){
   S.t+=dt;const q=tau=>1-Math.exp(-dt/tau),[L,R]=inp;let pk=0;const lift=Math.sqrt(sens);
   for(let i=0;i<FN;i++){const m=on?(L[i]+R[i])*.5:0;mixd[i]=m;re[i]=m*win[i];im[i]=0;if(m>pk)pk=m;else if(-m>pk)pk=-m}
   fft();const hz=S.rate/FN;let top=-90;const db=hear.db||=new Float32Array(NB);
@@ -25,9 +25,13 @@ function hear(dt,on,sens){
   for(let i=0;i<NB;i++){const v=Math.min(1,Math.max(0,(db[i]-peakDb+34)/34)),e=v*v,was=S.band[i],b=Math.min(1.1,e*lift);S.band[i]+=(b-was)*(b>was?q(.006):q(.11));
     // A hit is a pitch jumping above its own recent level.
     const n=Math.min(1.35,Math.max(0,e-S.slow[i]-.06/sens)*1.7*sens);S.hit[i]+=(n-S.hit[i])*(n>S.hit[i]?q(.005):q(.05));S.slow[i]+=(e-S.slow[i])*q(e>S.slow[i]?.09:.16)}
-  // Overall bass, mids and highs, then the hits in each: kick, snap for snares and claps, tick for hats.
+  // Overall bass, mids and highs. The drums come from ears.js: kick, snap for snares and claps, tick for hats.
   const avg=(a,i,j)=>{let s=0;for(let k=i;k<j;k++)s+=a[k];return s/(j-i)},mx=(a,i,j)=>{let s=0;for(let k=i;k<j;k++)s=Math.max(s,a[k]);return s};
-  S.lo=mx(S.band,0,14);S.mi=avg(S.band,16,42)*1.3;S.hi=avg(S.band,44,64)*1.5;S.kick=mx(S.hit,0,13);S.snap=Math.min(1,avg(S.hit,20,44)*2.4);S.tick=Math.min(1,avg(S.hit,46,64)*2.6);S.loud+=((on&&pk>.002?1:0)-S.loud)*q(.35);
+  S.lo=mx(S.band,0,14);S.mi=avg(S.band,16,42)*1.3;S.hi=avg(S.band,44,64)*1.5;const hard=sens<1?sens:lift;S.kick=Math.min(1.35,drums.kick*hard);S.snap=Math.min(1,drums.snare*hard);S.tick=Math.min(1,drums.hat*hard);
+  // Brightness is only let up once in a third of a second, however fast the drums are, so a snare roll never turns into a strobe.
+  // Movement still follows every hit.
+  const lit=Math.min(1,S.kick+S.snap);if(S.t-S.litAt>.36&&lit>S.glow+.05)S.litAt=S.t;S.glow=lit>S.glow&&S.t-S.litAt<.05?lit:Math.min(S.glow,Math.max(lit,S.glow*Math.exp(-dt/.2)));
+  S.loud+=((on&&pk>.002?1:0)-S.loud)*q(.35);
   // Line the wave up with the previous one: try each start, keep the best match.
   let best=-1e9,at=0;for(let o=0;o<700;o+=4){let s=0;for(let k=0;k<64;k++)s+=mixd[o+k*20]*last[k];if(s>best){best=s;at=o}}
   let e=1e-6;for(let k=0;k<64;k++){const v=mixd[at+k*20];last[k]+=(v-last[k])*.5;e+=last[k]*last[k]}e=Math.sqrt(e);for(let k=0;k<64;k++)last[k]=last[k]/e*.5;
@@ -120,8 +124,8 @@ class Burn{constructor(w,h){this.asp=w/h;const y=Math.min(h,720);this.q=pair(Mat
  drop(){this.q.drop();gl.deleteTexture(this.x)}
  step(dt){const w=smooth(S.wave,14),idle=1-S.loud,k=1-Math.exp(-dt/.012);for(let i=0;i<512;i++)this.cur[i]+=(w[i]+idle*.34*Math.sin(i*.046+S.t*.5)*(1+.3*Math.sin(i*.0148-S.t))-this.cur[i])*k;put(this.x,512,1,gl.RED,this.cur);let m=0;for(const v of this.cur)m+=v*v;m=Math.sqrt(m/512);this.z+=((.62+.30*Math.min(1,m*2))/Math.max(.10,m)-this.z)*(1-Math.exp(-dt/.09));
   this.push+=((S.kick+S.snap*.7)*6-this.push)*(1-Math.exp(-dt/((S.kick+S.snap*.7)*6>this.push?.010:.09)));const q=this.q;
-  pass(BURN.fade,q.b,{Q:q.a,zoom:dt*(.12+this.push*1.3),turn:dt*(.10+.9*S.mi-.8*S.snap),asp:this.asp,keep:Math.exp(-dt/.24)});q.flip();into(q.a);add();use(BURN.beam,{W:this.x,res:[q.w,q.h],size:this.z,wid:Math.max(2,q.h/210),hot:dt*60*(.30+.35*S.loud*S.mi+1.9*Math.min(1,S.kick+S.snap)**1.5+.25*S.tick)});gl.drawArrays(gl.TRIANGLE_STRIP,0,1020*1)}
- draw(){pass(BURN.look,null,{Q:this.q.a,hit:Math.min(1,S.kick+S.snap)})}}
+  pass(BURN.fade,q.b,{Q:q.a,zoom:dt*(.12+this.push*1.3),turn:dt*(.10+.9*S.mi-.8*S.snap),asp:this.asp,keep:Math.exp(-dt/.24)});q.flip();into(q.a);add();use(BURN.beam,{W:this.x,res:[q.w,q.h],size:this.z,wid:Math.max(2,q.h/210),hot:dt*60*(.30+.35*S.loud*S.mi+1.9*S.glow**1.5+.25*S.tick)});gl.drawArrays(gl.TRIANGLE_STRIP,0,1020*1)}
+ draw(){pass(BURN.look,null,{Q:this.q.a,hit:S.glow})}}
 
 // Reactor: five cores sharing one chamber of glowing liquid. The big one in the middle fires on the bass, and the four around it
 // each listen to a higher part of the song. Their blasts meet, push against each other and mix.
@@ -140,7 +144,7 @@ class Reactor{constructor(w,h){this.f=new Fluid(w,h);this.a=0;this.C=new Float32
     f.P.set([x+c*r/f.asp,y+s*r,big?.030:.017,0],n*4);f.V.set([F*(c-turn*s*.8),F*(s+turn*c*.8),0,0],n*4);f.Q.set([out,dt*h*(big?34:38),0,0],n*4);n++}
    this.C.set([x,y,r,Math.min(1,top)],k*4)});
   f.step(dt,n,{drag:3.4,fade:.34,cool:.085,eps:20})}
- draw(){pass(REA.look,null,{Q:this.f.q.a,e:[S.lo,Math.min(1,S.kick+S.snap),0,0],asp:this.f.asp,'C[0]':this.C})}}
+ draw(){pass(REA.look,null,{Q:this.f.q.a,e:[S.lo,S.glow,0,0],asp:this.f.asp,'C[0]':this.C})}}
 
 // Plume: glowing smoke rising in the dark. Bass blows up the middle, higher notes rise toward the sides.
 // Fresh smoke burns brightest, then cools to the chosen color and thins out into black.
@@ -154,7 +158,7 @@ class Plume{constructor(w,h){this.f=new Fluid(w,h)}
    // Hits throw the smoke up, held notes keep feeding it, and each jet leans outward so the cloud opens toward the sides.
    const F=dt*(h*(215+230*low)+L*(7+7*low));f.V.set([F*((i-16)/16*.30+.16*Math.sin(S.t*1.3+i*2.1)),F,0,0],i*4);f.Q.set([dt*(h*14+L*1.1)+dt*(1-S.loud)*1.6*(m<4),dt*h*40,0,0],i*4)}
   f.step(dt,n,{drag:1.85,fade:.60,cool:.13,eps:17,lift:.8})}
- draw(){pass(PLU.look,null,{Q:this.f.q.a,hit:Math.min(1,S.kick+S.snap)})}}
+ draw(){pass(PLU.look,null,{Q:this.f.q.a,hit:S.glow})}}
 /* ---------- Dust ----------
    Every speck has a place and a speed, kept on the graphics card. Each frame the song adds forces, and the specks move by themselves. */
 // Places need finer numbers than colors do. FINE is whether this card can store them.
@@ -216,13 +220,13 @@ class Dust{constructor(k,w,h){this.K=ready(KINDS[k]);this.k=k;this.asp=w/h;this.
   const u={P:this.P.a,V:this.V.a,B:this.B,W:this.W,kick:S.kick,snap:S.snap,tick:S.tick,lo:S.lo,mi:S.mi,hi:S.hi,uk:up[0],us:up[1],ut:up[2],loud:S.loud,sa:this.k==='strand'?this.z*.95:this.sa,sb:this.sb,mo:this.mo,spin:this.spin,asp:this.asp,first:this.first};
   const n=dt>.02?2:1;for(let i=0;i<n;i++){const e=i?{uk:0,us:0,ut:0}:{};pass(this.K.vel,this.V.b,{...u,...e,P:this.P.a,V:this.V.a,dt:dt/n});this.V.flip();pass(this.K.pos,this.P.b,{...u,...e,P:this.P.a,V:this.V.a,dt:dt/n});this.P.flip()}this.first=0;
   const q=this.q,cnt=Math.round(PW*PH*Math.min(1,Math.max(.22,q.w*q.h/900000))),keep=this.K.keep?Math.pow(this.K.keep,dt*60/1.6):0;pass(FADE,q.b,{Q:q.a,keep});q.flip();into(q.a);add();use(DOT,{P:this.P.a,V:this.V.a,asp:this.asp,px:Math.max(1,q.h/620),glow:(q.w*q.h/900000)*(PW*PH/cnt)*this.K.glow*(1-keep*.8)/Math.max(1,q.h/620)**2});gl.drawArrays(gl.POINTS,0,cnt)}
- draw(){pass(SHOW,null,{Q:this.q.a,hit:Math.min(1,S.kick+S.snap)})}}
+ draw(){pass(SHOW,null,{Q:this.q.a,hit:S.glow})}}
 
 const dust=k=>class extends Dust{constructor(w,h){super(k,w,h)}};
 const KIND={sail:Sail,burn:Burn,reactor:Reactor,plume:Plume,shatter:dust('shatter'),orbit:dust('orbit'),strand:dust('strand'),magnet:dust('magnet')};let live=null;
-// One frame. L and R are the last 2,048 samples on each side, on is whether anything is playing, and colors are dark, main, bright.
-function draw(name,{dt,L,R,on,rate,sens,colors,w,h}){
-  inp[0].set(L);inp[1].set(R);S.rate=rate;dt=Math.max(.001,Math.min(.034,dt));hear(dt,on,sens);
+// One frame. L and R are the last 2,048 samples on each side, drums is what ears.js heard in them, on is whether anything is playing, and colors are dark, main, bright.
+function draw(name,{dt,L,R,on,rate,sens,colors,w,h,drums}){
+  inp[0].set(L);inp[1].set(R);S.rate=rate;dt=Math.max(.001,Math.min(.034,dt));hear(dt,on,sens,drums);
   // These need a deeper dark than the rest of the visualizers, so light has something to stand out against.
   PAL=colors.map(c=>c.map(v=>v/255));const[a,b,c]=PAL[0],k=Math.min(1,.36/Math.max(a,b,c,.01),.115/(.21*a+.72*b+.07*c+.001));PAL[0]=PAL[0].map(v=>v*k);
   // Start fresh when the visualizer or the window size changes, and free what the last one used.

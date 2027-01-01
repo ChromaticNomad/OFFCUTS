@@ -1,7 +1,7 @@
 {
-  "version": "2.14.5",
+  "version": "2.15.0",
   "electron": "45.8.2",
-  "sha256": "5e6159c104f996cdbfb70284209da819a3b4790f72313936b1a144e4b097b236",
-  "size": 324460,
-  "notes": "Sync no longer gets stuck, and Offcuts uses less memory."
+  "sha256": "96a89ecb4714e2ee99c7ad03b687cfd63ba6501b6da6592f94e4b87358f0ac5d",
+  "size": 359070,
+  "notes": "Visualizers hear kicks, snares and hats separately, and harder hits move them more."
 }

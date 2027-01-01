@@ -3,7 +3,7 @@
    and viz.js draws them. */
 window.ribbons = (() => {
 // Shared by both. flow: a clock that runs faster in busy music. low, mid, high: how loud each part is against the
-// song's own average, where .5 is normal. kick: 1 on a hit, then fading. prev: the last four seconds of sound, newest first.
+// song's own average, where .5 is normal. kick: how hard the last one was, then fading. prev: the last four seconds of sound, newest first.
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
 uniform vec2 res; uniform float time, flow, low, mid, high, kick; uniform vec3 c1, c2, c3; uniform sampler2D spec, prev; out vec4 o;
@@ -36,16 +36,16 @@ c+=g*(.5+.25*e.w);float in_=smoothstep(base+.02,base-.4,r);c+=mix(c2,c3,.3)*(.07
 o=vec4(done(c,q),1.);}`,
 };
 // LONG: moments of sound kept, 60 a second. trail: those moments, ready for the graphics card.
-const LONG = 256, trail = new Float32Array(LONG * 4), now = { low: 0, mid: 0, high: 0, kick: 0, flow: 0 }, usual = [.25, .25, .25]; let push = 0, speed = 0, before = 0, carry = 0;
-// Take in one frame of sound. bands: the 96 levels from viz.js. Everything eases in and out, so nothing jumps.
-function hear(bands, dt) {
+const LONG = 256, trail = new Float32Array(LONG * 4), now = { low: 0, mid: 0, high: 0, kick: 0, flow: 0 }, usual = [.25, .25, .25]; let push = 0, speed = 0, carry = 0;
+// Take in one frame of sound. bands: the 96 levels from viz.js. kick: how hard the kick drum is right now. Everything eases in and out, so nothing jumps.
+function hear(bands, dt, kick) {
   // These values build on themselves, so one broken number would stay forever and leave the screen black. Start fresh instead.
-  if (!(dt > 0)) dt = .016; if (![push, speed, before, carry, ...usual, ...Object.values(now)].every(Number.isFinite)) { push = speed = before = carry = 0; usual.fill(.25); trail.fill(0); for (const k in now) now[k] = 0; }
+  if (!(dt > 0)) dt = .016; if (![push, speed, carry, ...usual, ...Object.values(now)].every(Number.isFinite)) { push = speed = carry = 0; usual.fill(.25); trail.fill(0); for (const k in now) now[k] = 0; }
   const parts = [[2, 26], [26, 62], [62, 94]].map(([a, b], i) => {
     let s = 0; for (let k = a; k < b; k++) s += Math.max(0, bands[k] || 0) ** .588; s /= b - a;
     usual[i] += (Math.max(.12, s) - usual[i]) * (1 - Math.exp(-dt * .4)); return Math.min(1.3, s / usual[i] * .5); });
-  const ease = (k, v, up, down) => { now[k] += (v - now[k]) * (1 - Math.exp(-dt * (v > now[k] ? up : down))); }, rise = Math.max(0, parts[0] - before); before = parts[0];
-  ease('low', parts[0], 12, 3); ease('mid', parts[1], 10, 3); ease('high', parts[2], 16, 5); ease('kick', Math.min(1, rise * 4), 40, 4.5);
+  const ease = (k, v, up, down) => { now[k] += (v - now[k]) * (1 - Math.exp(-dt * (v > now[k] ? up : down))); };
+  ease('low', parts[0], 12, 3); ease('mid', parts[1], 10, 3); ease('high', parts[2], 16, 5); ease('kick', kick, 40, 4.5);
   // Big shapes follow a weight on a soft spring. It leans into a hit and settles without bouncing.
   speed += ((now.low + now.kick * .35 - push) * 38 - speed * 12.5) * dt; push += speed * dt; now.flow += dt * (.22 + now.mid * .55 + now.low * .35);
   carry += dt * 60; while (carry >= 1) { carry--; trail.copyWithin(4, 0, LONG * 4 - 4); trail.set([push, now.mid, now.high, now.kick], 0); }
