@@ -5,7 +5,7 @@ const { app, BrowserWindow, ipcMain, net, protocol, session, shell, dialog, nati
 const fs = require('fs');
 const path = require('path');
 const { Readable } = require('stream');
-const { Library } = require('./sync');
+const { Library, renameSure } = require('./sync');
 const { Presence, activity } = require('./discord');
 const update = require('./update');
 const { Notes } = require('./notes');
@@ -29,7 +29,8 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const logFile = () => path.join(app.getPath('userData'), 'offcuts.log');
 const log = m => { try { fs.appendFileSync(logFile(), `${new Date().toISOString()} ${m}\n`); } catch {} };
 const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
-const saveSettings = () => fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
+// Written beside the old file and then swapped in, so a crash or power cut can't leave half a file.
+const saveSettings = () => { fs.writeFileSync(settingsFile() + '.tmp', JSON.stringify(settings, null, 2)); renameSure(settingsFile() + '.tmp', settingsFile()); };
 
 /* The [untitled] site runs in its own window with its own saved sign-in.
    It stays hidden while syncing and closes when idle to free memory. */
@@ -74,9 +75,9 @@ function loadSite() {
 }
 // Make a request from inside the site's own page, so it carries the user's sign-in. No password or token is read here.
 async function api(p, retried) {
-  await loadSite();
+  clearTimeout(webTimer); await loadSite();
   // JSON.stringify quotes the address safely, so it cannot run as code.
-  const r = await web.webContents.executeJavaScript(`fetch(${JSON.stringify(p)}, { headers: { Accept: 'application/json' } })
+  const r = await web.webContents.executeJavaScript(`fetch(${JSON.stringify(p)}, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(30000) })
     .then(async r => ({ status: r.status, redirect: r.headers.get('x-remix-redirect'), body: await r.text() }))
     .catch(e => ({ status: 0, body: String(e) }))`);
   // A stale sign-in is refreshed by the site itself when its page reloads.
@@ -130,6 +131,9 @@ const streams = new Map();
 async function serve(req) {
   const u = new URL(req.url), [a, b] = u.pathname.slice(1).split('/').map(decodeURIComponent);
   const headers = { 'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'bytes' };
+  // Songs and backgrounds are read from this computer, so there is no point in the window keeping old ones in memory. Covers are
+  // small and shown again and again, so those may be kept.
+  if (u.host !== 'cover') headers['Cache-Control'] = 'no-store';
   if (u.host === 'stream') { // Passed through live, never written to disk.
     const url = streams.get(`${a}/${b}`), range = req.headers.get('range');
     if (!url) return new Response('', { status: 404, headers });
@@ -178,14 +182,18 @@ app.setAppUserModelId('offcuts.player');
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   // A missing or damaged settings file just means defaults.
-  try { settings = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { settings = {}; }
+  try { settings = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch {}
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) settings = {};
+  // Colors are handed to Windows, which refuses to open a window with a bad one.
+  for (const k of ['bg', 'dim']) if (!/^#[0-9a-f]{6}$/i.test(settings[k])) delete settings[k];
+  for (const k of ['root', 'background']) if (typeof settings[k] !== 'string') delete settings[k];
   settings.root = (TEST && process.env.OFFCUTS_TEST_ROOT) || settings.root || path.join(app.getPath('music'), 'Untitled Library');
   // The site's own session. It may write to the clipboard and nothing else.
   const site = session.fromPartition('persist:untitled');
   site.setPermissionRequestHandler((_w, perm, cb) => cb(['clipboard-sanitized-write'].includes(perm)));
   let lastPhase, lastRead = 0;
   lib = new Library({
-    api, log, download: url => site.fetch(url),
+    api, log, download: (url, o) => site.fetch(url, o),
     notify: st => {
       lastState = st; send('state', st);
       // Refresh the list as tracks land, without redrawing on every one.

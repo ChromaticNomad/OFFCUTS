@@ -16,7 +16,21 @@ const GRADIENTS = {
   'gradient-6': ['BRim5_py', '#21ce8b'], 'gradient-7': ['DARgxYUH', '#c7b086'], 'gradient-8': ['DGD6tXWp', '#dfd3a9'], 'gradient-9': ['CQa3fbJc', '#fe761b'], 'gradient-10': ['B6zX3qr9', '#757cda'],
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// How long to wait for the site to answer, and for a download that has gone quiet, before giving up on it.
+const ANSWER = 90000, QUIET = 45000;
+// Text from the site, whatever it really sent. Invisible marks that turn text around are left out, since they would also turn
+// around whatever is written next to it.
+const text = v => typeof v === 'string' ? v.replace(/[\u202a-\u202e\u2066-\u2069]/g, '').trim() : typeof v === 'number' ? String(v) : '';
+// An index is only used if it has the right shape. Anything damaged inside it is left out.
+function checkIndex(d) {
+  if (!d || !Array.isArray(d.projects)) return null;
+  d.projects = d.projects.filter(p => p && typeof p.slug === 'string' && Array.isArray(p.tracks)); for (const p of d.projects) p.tracks = p.tracks.filter(t => t && t.id); return d;
+}
 
+// Windows lets a virus scanner or a backup hold on to a file for a moment, and then it can't be renamed. Try again for up to a second.
+const held = e => ['EPERM', 'EBUSY', 'EACCES'].includes(e.code);
+function renameSure(a, b) { for (let i = 0; ; i++) try { return fs.renameSync(a, b); } catch (e) { if (!held(e) || i >= 10) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); } }
+async function moveSure(a, b) { for (let i = 0; ; i++) try { return await fsp.rename(a, b); } catch (e) { if (!held(e) || i >= 10) throw e; await sleep(200); } }
 // Turn a title into a name Windows accepts: no reserved characters, no trailing dots, and no reserved names like CON.
 function safeName(name) {
   const s = String(name || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim().slice(0, 100).replace(/[. ]+$/g, '') || 'untitled';
@@ -62,7 +76,16 @@ class Library {
     Object.assign(this, { api, download, notify: notify || (() => {}), log: log || (() => {}) });
     this.data = { projects: [], syncedAt: null };
     this.running = null;
-    this.cancelled = false;
+    this.halt = new AbortController();
+  }
+  // Stopping takes effect at once, also in the middle of a download or while waiting for the site.
+  get cancelled() { return this.halt.signal.aborted; }
+  set cancelled(v) { if (v) this.halt.abort(new Error('Sync stopped')); else if (this.halt.signal.aborted) this.halt = new AbortController(); }
+  // Wait for something, but not for longer than ms, and not after a stop.
+  async within(promise, ms, why) {
+    const { signal } = this.halt; let timer, stop; signal.throwIfAborted();
+    try { return await Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(new Error(why)), ms); stop = () => no(signal.reason); signal.addEventListener('abort', stop); })]); }
+    finally { clearTimeout(timer); signal.removeEventListener('abort', stop); }
   }
   // Use a folder as the library. The index falls back to its backup if the main copy is damaged.
   open(root) {
@@ -71,15 +94,17 @@ class Library {
     fs.mkdirSync(this.meta, { recursive: true });
     this.data = { projects: [], syncedAt: null };
     for (const f of ['index.json', 'index.json.bak']) {
-      try { this.data = JSON.parse(fs.readFileSync(path.join(this.meta, f), 'utf8')); break; } catch {}
+      try { const d = checkIndex(JSON.parse(fs.readFileSync(path.join(this.meta, f), 'utf8'))); if (d) { this.data = d; break; } } catch {}
     }
   }
   // Write to a temporary file, then swap it in, so a crash cannot leave half an index.
   save() {
     const f = path.join(this.meta, 'index.json');
+    // Someone may have deleted or moved the library folder while the app was open.
+    fs.mkdirSync(this.meta, { recursive: true });
     fs.writeFileSync(f + '.tmp', JSON.stringify(this.data));
     try { fs.copyFileSync(f, f + '.bak'); } catch {}
-    fs.renameSync(f + '.tmp', f);
+    renameSure(f + '.tmp', f);
   }
   // Every path stored in the index is relative; never let one point outside the library.
   resolve(rel) {
@@ -108,9 +133,9 @@ class Library {
   // Read data from the site. Waits and retries when it is busy, a little longer each time.
   async json(p, tries = 4) {
     for (let i = 0; ; i++) {
-      const r = await this.api(p);
+      const r = await this.within(this.api(p), ANSWER, '[untitled] is not answering. Try again in a moment.');
       if (r.status === 429 || r.status >= 500) {
-        if (i < tries) { await sleep(1500 * 2 ** i); continue; }
+        if (i < tries) { await this.within(sleep(1500 * 2 ** i), 60000); continue; }
         throw new Error(`[untitled] answered ${r.status}`);
       }
       // A 401, a redirect or an empty answer all mean signed out.
@@ -168,26 +193,30 @@ class Library {
     const part = dest + '.part';
     await fsp.mkdir(path.dirname(dest), { recursive: true });
     for (let i = 0; ; i++) {
+      // quiet: ends this attempt when nothing has arrived for a while. Every piece that arrives starts the wait again.
+      const quiet = new AbortController(), signal = AbortSignal.any([quiet.signal, this.halt.signal]); let timer;
+      const alive = () => { clearTimeout(timer); timer = setTimeout(() => quiet.abort(Object.assign(new Error('The download stopped moving'), { retry: true })), QUIET); };
       try {
         // Ask for a fresh link on every attempt, because an old one may have expired.
-        const res = await this.download(await getUrl());
+        const url = await getUrl(); alive();
+        const res = await Promise.race([this.download(url, { signal }), new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason), { once: true }))]);
         // Some failures are worth another try. A missing file is not.
         if (!res.ok || !res.body) { const e = new Error(`Download failed (${res.status})`); e.retry = [403, 408, 425, 429].includes(res.status) || res.status >= 500; throw e; }
         let n = 0;
         const src = Readable.fromWeb(res.body);
-        src.on('data', c => { n += c.length; onBytes && onBytes(c.length); });
-        await pipeline(src, fs.createWriteStream(part));
+        src.on('data', c => { alive(); n += c.length; onBytes && onBytes(c.length); });
+        try { await pipeline(src, fs.createWriteStream(part), { signal }); } catch (e) { throw signal.aborted ? signal.reason : e; }
         // Compare the size with what was promised, to catch downloads that were cut off.
         const want = Number(res.headers.get('content-length')) || 0;
         if (!n || (want && !res.headers.get('content-encoding') && want !== n)) { const e = new Error('Download was cut short'); e.retry = true; throw e; }
-        await fsp.rename(part, dest);
+        await moveSure(part, dest);
         return n;
       } catch (e) {
         await fsp.rm(part, { force: true }).catch(() => {});
         // Give up when signed out, when the drive is full, when a retry cannot help, or after four attempts.
         if (e.signedOut || e.code === 'ENOSPC' || e.retry === false || i >= 3 || this.cancelled) throw e;
-        await sleep(1000 * 2 ** i);
-      }
+        await this.within(sleep(1000 * 2 ** i), 60000);
+      } finally { clearTimeout(timer); }
     }
   }
   // Find an unused file name, adding 2, 3 and so on. claimed covers names picked by other downloads that are still running.
@@ -230,7 +259,9 @@ class Library {
         let full;
         try { full = await this.json(`/project?slug=${encodeURIComponent(rp.slug)}&tracks=true`); }
         catch (e) { if (e.signedOut) throw e; unread++; this.log(`${rp.title}: ${e.message}`); return; }
-        this.mergeProject(rp, full, order, jobs);
+        // An answer without a song list is an answer that went wrong. Taking it as an empty project would mark every song as deleted.
+        try { if (!full || !Array.isArray(full.tracks)) throw new Error('no song list'); this.mergeProject(rp, full, order, jobs); }
+        catch (e) { unread++; this.log(`${rp.title}: ${e.message}`); return; }
         st.read = ++read; st.projects = remote.length; tell();
       });
       // Projects that left the online library are marked and moved to the end. Nothing is deleted.
@@ -249,7 +280,7 @@ class Library {
         try { if (await this.downloadTrack(job, onBytes)) st.fresh++; }
         catch (e) {
           // These two would fail for every file, so stop the whole sync.
-          if (e.signedOut || e.code === 'ENOSPC') throw e;
+          if (e.signedOut || e.code === 'ENOSPC') throw e; if (this.cancelled) return;
           if (!job.optional) st.failed++; // The plain color stands in if a built-in cover moves.
           job.track.error = e.message; this.log(`${job.track.title}: ${e.message}`);
         }
@@ -270,8 +301,9 @@ class Library {
     } catch (e) {
       this.log(e.stack || e.message);
       try { this.save(); } catch {}
-      st.phase = e.signedOut ? 'signedout' : 'error';
-      st.message = e.code === 'ENOSPC' ? 'The drive is full. Free some space, then sync again.' : e.message;
+      st.phase = e.signedOut ? 'signedout' : this.cancelled ? 'idle' : 'error';
+      st.message = this.cancelled && !e.signedOut ? 'Sync stopped' : e.code === 'ENOSPC' ? 'The drive is full. Free some space, then sync again.'
+        : e.syscall && e.path ? "Can't save to your library folder. Check that its drive is connected, then sync again." : e.message;
     }
     tell();
     return st;
@@ -284,14 +316,14 @@ class Library {
     let p = this.data.projects.find(x => x.slug === rp.slug);
     if (!p) { p = { slug: rp.slug, tracks: [] }; if (later) p.arrived = Date.now(); this.data.projects.push(p); }
     // The folder name is chosen once. Renaming a project online does not move files on disk.
-    p.dir = p.dir || this.projectDir(src.title || 'untitled project', rp.slug);
+    p.dir = p.dir || this.projectDir(text(src.title) || 'untitled project', rp.slug);
     // stock is set when the project uses one of the built-in covers.
     const stock = !src.artwork_id && GRADIENTS[src.default_cover_art];
     // The artwork was removed online and there is no built-in cover, so forget the old one.
     if (!src.artwork_id && !stock) { p.cover = null; p.artId = null; }
     if (stock && p.artId !== src.default_cover_art) p.cover = null;
     Object.assign(p, {
-      title: src.title || 'untitled project', artist: src.artist_name || src.username || '', folder: rp.folderName || '',
+      title: text(src.title) || 'untitled project', artist: text(src.artist_name) || text(src.username), folder: rp.folderName || '',
       color: /^#[0-9a-f]{6}$/i.test(src.artwork_average_color || '') ? src.artwork_average_color : stock ? stock[1] : null,
       modified: src.time_modified || null, order,
     });
@@ -300,19 +332,23 @@ class Library {
     // optional: if this picture cannot be fetched, the plain color is used and nothing is reported as failed.
     if (stock && !this.has(p.cover)) jobs.push({ kind: 'cover', optional: true, project: p, track: { title: `${p.title} cover` }, artId: src.default_cover_art, url: `${this.origin}/assets/${src.default_cover_art}-${stock[0]}.png` });
     // before: tracks already known. next: the list being built, in the online order.
-    const before = new Map(p.tracks.map(t => [t.id, t])), next = [];
-    for (const rt of Array.isArray(full.tracks) ? full.tracks : []) {
-      if (!rt || !rt.id || !rt.audio_url) continue;
+    const before = new Map(p.tracks.map(t => [t.id, t])), next = [], had = new Set();
+    for (const rt of full.tracks) {
+      // The same song can be listed twice. Once is enough.
+      if (!rt || !rt.id || had.has(rt.id)) continue;
+      // A song without an address is still being processed. Keep what we have of it until it is ready.
+      if (!rt.audio_url) { const t = before.get(rt.id); if (t) { had.add(rt.id); before.delete(rt.id); next.push(t); } continue; }
+      had.add(rt.id);
       const t = before.get(rt.id) || { id: rt.id }, known = before.has(rt.id), mixWas = t.mix;
       before.delete(rt.id);
       // Scale the waveform so its loudest point is 100.
-      const max = Math.max(1, ...(rt.waveform || []));
+      const wave = (Array.isArray(rt.waveform) ? rt.waveform : []).slice(0, 5000).map(v => Math.abs(+v) || 0), max = wave.reduce((a, b) => Math.max(a, b), 1);
       Object.assign(t, {
-        title: rt.title || 'untitled', artist: rt.artist_name || '', version: rt.version_title || '', versions: rt.version_count || 1,
-        duration: rt.duration || 0, bpm: rt.bpm ? Math.round(rt.bpm) : null,
+        title: text(rt.title) || 'untitled', artist: text(rt.artist_name), version: text(rt.version_title), versions: rt.version_count || 1,
+        duration: +rt.duration || 0, bpm: Math.round(rt.bpm) || null,
         // Keys are written the short way, such as F#m.
-        key: rt.key && rt.key.base_note ? rt.key.base_note + (/min/i.test(rt.key.mode || '') ? 'm' : '') : '',
-        wave: (rt.waveform || []).map(v => Math.round(v / max * 100)), added: rt.time_created || 0,
+        key: text(rt.key?.base_note) ? text(rt.key.base_note) + (/min/i.test(rt.key.mode || '') ? 'm' : '') : '',
+        wave: wave.map(v => Math.round(v / max * 100)), added: rt.time_created || 0,
         canDownload: rt.can_download_track === true, src: rt.audio_url, fallback: rt.audio_fallback_url || '', gone: false,
       });
       // ver changes whenever someone uploads a new version of the track.
@@ -359,12 +395,12 @@ class Library {
       const stamp = new Date((await fsp.stat(this.resolve(old))).mtimeMs).toISOString().slice(0, 10);
       const keep = this.freePath(path.join(project.dir, 'Older versions'), `${path.parse(old).name} ${stamp}`, path.extname(old).slice(1));
       await fsp.mkdir(path.dirname(path.join(this.root, keep)), { recursive: true });
-      await fsp.rename(this.resolve(old), path.join(this.root, keep));
+      await moveSure(this.resolve(old), path.join(this.root, keep));
     }
     // Move the finished file to its proper name and record it.
     const rel = this.freePath(project.dir, t.title, ext);
     await fsp.mkdir(path.dirname(path.join(this.root, rel)), { recursive: true });
-    await fsp.rename(path.join(this.root, tmp), path.join(this.root, rel));
+    await moveSure(path.join(this.root, tmp), path.join(this.root, rel));
     Object.assign(t, { file: rel, audioId: ver, bytes, ext, error: null, savedAt: Date.now() }); announce(t);
     return true;
   }
@@ -380,4 +416,4 @@ async function pool(items, size, fn) {
   if (failed) throw failed;
 }
 // Library is what the app uses. The helpers are exported for testing.
-module.exports = { Library, safeName, audioExt, storageParts };
+module.exports = { Library, renameSure, safeName, audioExt, storageParts };

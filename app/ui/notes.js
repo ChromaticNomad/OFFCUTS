@@ -9,6 +9,8 @@ const song = x => id(x.p, x.t), of = x => all[song(x)] || [], when = n => n.at =
 const older = (x, n) => !!(n.ver && x.t.ver && n.ver !== x.t.ver);
 const sorted = list => [...list].sort((a, b) => (a.at ?? -1) - (b.at ?? -1) || a.made - b.made);
 async function save(x, list) {
+  // notes.js keeps 500 for each song. Say so, instead of losing the newest one without a word.
+  if (list.length > 500) { queueView.toast('This song already has 500 notes. Delete one first.', 4000); return false; }
   try { const r = await api.saveNotes(song(x), sorted(list)); if (r.length) all[song(x)] = r; else delete all[song(x)]; refresh(); return true; }
   catch { queueView.toast("Couldn't save the note. Check that your disk isn't full.", 4000); return false; }
 }
@@ -66,5 +68,5 @@ function refresh() {
   if (shown) shown = find(shown); if (about) about.x = find(about.x); dots(); list();
 }
 window.notesView = { write, menu, hide, refresh, get isOpen() { return panel.matches(':popover-open'); }, get writing() { return !!about; } };
-api.notes().then(n => { all = n || {}; refresh(); }).catch(() => {});
+api.notes().then(n => { all = Object.fromEntries(Object.entries(n || {}).map(([k, v]) => [k, (Array.isArray(v) ? v : []).filter(m => m && typeof m.text === 'string')])); refresh(); }).catch(() => {});
 })();

@@ -364,7 +364,7 @@ $('shuffle').onclick = () => {
 };
 $('repeat').onclick = () => { repeat = { off: 'all', all: 'one', one: 'off' }[repeat]; store.set('repeat', repeat); modes(); window.queueView?.draw(); };
 // Once the visualizers have opened they control the volume, so it goes through them.
-$('vol').value = audio.volume = store.get('vol', .9); $('vol').oninput = e => { const v = +e.target.value; window.viz ? viz.setVolume(v) : audio.volume = v; store.set('vol', v); };
+$('vol').value = audio.volume = Math.max(0, Math.min(1, +store.get('vol', .9))) || (store.get('vol', .9) === 0 ? 0 : .9); $('vol').oninput = e => { const v = +e.target.value; window.viz ? viz.setVolume(v) : audio.volume = v; store.set('vol', v); };
 // Buttons in Windows' media controls and on the keyboard.
 const ms = navigator.mediaSession;
 for (const [k, f] of Object.entries({ play: toggle, pause: toggle, nexttrack: () => step(1), previoustrack: () => step(-1), seekto: e => seekTo(e.seekTime) })) ms.setActionHandler(k, f);
@@ -374,6 +374,8 @@ $('search').oninput = e => { query = e.target.value; document.body.classList.rem
 $('find').onclick = () => $('search').focus();
 $('status').onclick = () => state.phase === 'signedout' && api.signin();
 addEventListener('themechange', () => { tick(); document.querySelectorAll('.row canvas').forEach(c => c.clientWidth && drawRow(c)); });
+// A cover that can't be read is taken away, which leaves the project's plain color.
+addEventListener('error', e => { if (e.target.tagName === 'IMG' && /^offcuts:\/\/cover/.test(e.target.src)) e.target.remove(); }, true);
 $('back').onclick = () => { document.body.classList.add('browse'); };
 $('sync').onclick = () => state.phase === 'signedout' ? api.signin() : state.phase === 'reading' || state.phase === 'downloading' ? api.stop() : api.sync();
 $('menu').onclick = async e => {

@@ -60,6 +60,8 @@ function tone(l, r, fs) {
 }
 // Measure a whole song. chans is one or two channels of samples.
 function measure(chans, fs, tell = () => {}) {
+  // A faulty export can hold samples that aren't numbers. One of them would spoil every result, so count them as silence.
+  for (const c of chans) for (let i = 0; i < c.length; i++) if (!Number.isFinite(c[i])) c[i] = 0;
   const l = chans[0], r = chans[1] || chans[0], one = chans.length === 1, n = Math.round(fs / 10), dur = l.length / fs, [k1, k2] = kFilters(fs);
   tell(.05); const kl = run(l, k1); run(kl, k2, kl); const kr = one ? kl : run(r, k1); if (!one) run(kr, k2, kr); tell(.25);
   const pl = steps(kl, n), pr = one ? pl : steps(kr, n), power = pl.map((v, i) => one ? v : v + pr[i]), moment = slide(power, 4), short = slide(power, 30), loud = gated(moment);

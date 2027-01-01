@@ -2,6 +2,15 @@
 
 Offcuts is in beta, which the b after each version stands for.
 
+## 2.14.5b
+- Sync: a stalled connection no longer leaves it stuck, and Stop works at once. One oddly formed song no longer ends the whole sync. An incomplete answer from [untitled] no longer marks a project's songs as deleted, and a song listed twice is no longer announced as new every time.
+- A damaged library index is replaced by its backup. Before, it could keep the app from opening. The library also recovers if its folder is deleted while the app is open.
+- Uses less memory: pictures chosen as a background, and covers read for their color, are let go again.
+- A damaged saved volume or color can't stop the library from loading.
+- A song file with faulty samples no longer breaks the loudness meter for the songs after it.
+- Notes: says so when a song already has 500, instead of dropping the newest one.
+- A cover that can't be read shows the project's color, and very long titles are cut off.
+
 ## 2.14.4b
 - Version numbers end in b, because Offcuts is still in beta.
 

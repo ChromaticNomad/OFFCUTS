@@ -101,8 +101,10 @@ function setVolume(v) { volume = v; if (gain) { audio.volume = 1; gain.gain.valu
 // Loudness at a point between two frequency steps.
 function dbAt(x) { const i = Math.floor(x), f = x - i; return dB[i] * (1 - f) + dB[Math.min(i + 1, dB.length - 1)] * f; }
 // Measure the sound once per frame. dt is the time since the last frame.
+// A faulty file can hold samples that aren't numbers. The visuals carry each moment into the next, so one would freeze them for good.
+function sound(b, quiet) { for (let i = 0; i < b.length; i++) if (Number.isNaN(b[i]) || b[i] === Infinity) b[i] = quiet; }
 function listen(dt) {
-  mono.getFloatFrequencyData(dB); left.getFloatTimeDomainData(A.L); right.getFloatTimeDomainData(A.R);
+  mono.getFloatFrequencyData(dB); left.getFloatTimeDomainData(A.L); right.getFloatTimeDomainData(A.R); sound(dB, -Infinity); sound(A.L, 0); sound(A.R, 0);
   let max = 0, fluxK = 0, fluxS = 0;
   for (let i = 0; i < BANDS; i++) {
     // Take the loudest frequency inside each band.
@@ -145,9 +147,8 @@ const css = (t, a = 1) => { const c = rgb(t); return `rgb(${c[0] | 0} ${c[1] | 0
 function hsl(r, g, b) { r /= 255; g /= 255; b /= 255; const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2; let h = 0; if (d) h = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; }
 function toRgb(h, s, l) { const f = n => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; }
 // Take the strongest hue in the cover, plus a second one that is clearly different, if there is one.
-function readCover(img) {
-  const c = new OffscreenCanvas(32, 32).getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0, 32, 32);
-  const d = c.getImageData(0, 0, 32, 32).data, hue = Array.from({ length: 24 }, () => ({ n: 0, h: 0, s: 0 }));
+function readCover(d) {
+  const hue = Array.from({ length: 24 }, () => ({ n: 0, h: 0, s: 0 }));
   for (let i = 0; i < d.length; i += 4) { const [h, s, l] = hsl(d[i], d[i + 1], d[i + 2]), w = s * (1 - Math.abs(2 * l - 1)); const b = hue[Math.floor(h / 15) % 24]; b.n += w; b.h += h * w; b.s += s * w; }
   const best = hue.filter(b => b.n > 6).sort((a, b) => b.n - a.n);
   if (!best.length) return null;
@@ -162,7 +163,9 @@ function track() {
   analysis.reset(); if (open) analysis.changed();
   cover = null; const p = now?.p; coverPal = p?.color ? shades(lively(rgbOf(p.color))) : null; if (!p?.cover) return;
   const img = new Image(); img.crossOrigin = 'anonymous';
-  img.onload = () => { if (now?.p.slug === p.slug) { cover = img; try { coverPal = readCover(img) || shades(coverColor(img)); } catch {} } };
+  img.onload = () => { if (now?.p.slug === p.slug) cover = img; };
+  // The colors come from a small copy, see pixels() in theme.js.
+  Promise.all([pixels(coverUrl(p), 32), pixels(coverUrl(p), 48)]).then(([a, b]) => { if (now?.p.slug === p.slug) coverPal = readCover(a) || shades(coverColor(b)); }).catch(() => {});
   img.src = coverUrl(p);
 }
 
@@ -475,7 +478,7 @@ const sensOf = k => { const v = +sens[k]; return v >= .25 && v <= 3 ? v : 1; };
 function pulseScene(name) {
   // Bluetooth headphones play late. Hold the picture back by the same amount, but only for sound that Offcuts itself plays.
   const wait = source === 'app' ? Math.min(.6, ctx.outputLatency || 0) : 0; if (Math.abs(late.delayTime.value - wait) > .02) late.delayTime.value = wait;
-  heard[0].getFloatTimeDomainData(HL); heard[1].getFloatTimeDomainData(HR);
+  heard[0].getFloatTimeDomainData(HL); heard[1].getFloatTimeDomainData(HR); sound(HL, 0); sound(HR, 0);
   pace += (gone - pace) * .03; if (pace > .0215 && sharp > .65 && A.t - autoAt > 2) { sharp -= .1; pace = .012; size(); }
   kit.draw(name, { dt: A.dt, L: HL, R: HR, on: live(), rate: ctx.sampleRate, sens: sensOf(name) * calm, colors: pal(), w: deep.width, h: deep.height });
 }

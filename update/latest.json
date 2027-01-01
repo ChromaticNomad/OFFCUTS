@@ -1,7 +1,7 @@
 {
-  "version": "2.14.4",
+  "version": "2.14.5",
   "electron": "45.8.2",
-  "sha256": "2aa38f926aba14e127d14d7be4364c4f56bcb16528d3ac8b3ec5c89adef9bac7",
-  "size": 321135,
-  "notes": "Versions now end in b, because Offcuts is still in beta."
+  "sha256": "5e6159c104f996cdbfb70284209da819a3b4790f72313936b1a144e4b097b236",
+  "size": 324460,
+  "notes": "Sync no longer gets stuck, and Offcuts uses less memory."
 }

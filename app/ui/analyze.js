@@ -134,8 +134,8 @@ let S = null, ctx = null, pointer = null; const X0 = 20, X1 = 20000;
 function attach(c, pre) {
   ctx = c; const split = c.createChannelSplitter(2), an = (n = 16384) => new AnalyserNode(c, { fftSize: n, smoothingTimeConstant: 0 }), to = (ch, v, dest) => { const n = new GainNode(c, { gain: v }); split.connect(n, ch); n.connect(dest); }; pre.connect(split);
   const mid = an(), side = an(); to(0, .5, mid); to(1, .5, mid); to(0, .5, side); to(1, -.5, side);
-  const fs = c.sampleRate, coef = kWeight(fs), ear = [0, 1].map(ch => { const a = an(32768); let n = split; coef.forEach((k, i) => { const f = c.createIIRFilter(k.slice(0, 3), [1, k[3], k[4]]); i ? n.connect(f) : n.connect(f, ch); n = f; }); n.connect(a); return a; });
-  S = { mid, side, ear, m: new Float32Array(mid.frequencyBinCount), s: new Float32Array(mid.frequencyBinCount), b: new Float32Array(32768), at: c.currentTime }; reset();
+  const fs = c.sampleRate, coef = kWeight(fs), old = [], hearing = () => old.splice(0).forEach(f => split.disconnect(f)) || [0, 1].map(ch => { const a = an(32768); let n = split; coef.forEach((k, i) => { const f = c.createIIRFilter(k.slice(0, 3), [1, k[3], k[4]]); i ? n.connect(f) : (n.connect(f, ch), old.push(f)); n = f; }); n.connect(a); return a; }), ear = hearing();
+  S = { mid, side, ear, hearing, m: new Float32Array(mid.frequencyBinCount), s: new Float32Array(mid.frequencyBinCount), b: new Float32Array(32768), at: c.currentTime }; reset();
 }
 // The same loudness filters as measure.js, needed here for the live meter.
 function kWeight(fs) {
@@ -153,6 +153,8 @@ function box(W, H) { const t = $('vizBar').offsetHeight + 26, b = $('deck').hidd
 function hear(A) {
   const t = ctx.currentTime, fs = ctx.sampleRate, n = Math.min(32768, Math.round((t - S.at) * fs)), step = Math.round(fs / 10); S.at = t; if (n <= 0) return; const p = new Float32Array(n);
   for (const a of S.ear) { a.getFloatTimeDomainData(S.b); for (let i = 0; i < n; i++) p[i] += S.b[32768 - n + i] ** 2; }
+  // One sample that isn't a number leaves the filters stuck for good. Start with new ones, and skip this moment.
+  if (!p.every(Number.isFinite)) { S.ear = S.hearing(); return; }
   for (const v of p) { L.acc += v; if (++L.n === step) { L.steps.push(L.acc / step); L.acc = L.n = 0; if (L.steps.length > 36000) L.steps.shift(); if (L.steps.length % 5 === 0) L.whole = wholeNow(); } }
   let k = 0; for (const v of A.L) k = Math.max(k, Math.abs(v)); for (const v of A.R) k = Math.max(k, Math.abs(v)); L.peak = Math.max(L.peak, 20 * Math.log10(k + 1e-9));
 }

@@ -72,7 +72,7 @@ main { position: relative; min-height: 0; }
 .head { display: flex; align-items: flex-end; gap: 28px; min-height: 104px; margin: 0 0 26px 8px; }
 .art { flex: none; width: 168px; height: 168px; padding: 7px; border: 1px solid var(--line); border-radius: 10px; }
 .art > * { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 4px; background: var(--c, var(--soft)); }
-.head h1 { font-size: 46px; line-height: 1.04; font-weight: 700; letter-spacing: -.035em; overflow-wrap: anywhere; text-wrap: balance; } .head h1.long { font-size: 34px; }
+.head h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; padding-bottom: .1em; font-size: 46px; line-height: 1.04; font-weight: 700; letter-spacing: -.035em; overflow-wrap: anywhere; text-wrap: balance; } .head h1.long { font-size: 34px; }
 .head p { margin: 8px 0 2px; font-size: 16px; color: var(--dim); } .head > div:last-child { padding-right: 90px; }
 /* Track rows. content-visibility skips work for rows that are off screen. */
 .row { display: flex; align-items: center; gap: 28px; width: 100%; min-height: 54px; padding: 6px 8px; border-top: 1px solid var(--soft); content-visibility: auto; contain-intrinsic-height: 54px; }
@@ -109,7 +109,7 @@ main { position: relative; min-height: 0; }
 .tile { min-width: 0; } .tile b, .tile small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile b { font-weight: 600; } .tile small { font-size: 13.5px; color: var(--dim); } .tile.on b { color: var(--tint); }
 .cover { display: block; aspect-ratio: 1; margin-bottom: 11px; border-radius: 10px; overflow: hidden; background: var(--soft); } .cover img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity .15s; } .tile:hover .cover img { opacity: .85; }
 .big { display: grid; grid-template-columns: minmax(220px, 400px) minmax(0, 1fr); gap: 40px; padding: 12px 8px 0; } .side { position: sticky; top: 0; align-self: start; } .side .art { width: 100%; height: auto; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; } .side .art > * { border-radius: 0; }
-.side h1 { margin-top: 20px; font-size: 32px; line-height: 1.08; font-weight: 700; letter-spacing: -.03em; overflow-wrap: anywhere; text-wrap: balance; } .side p { margin-top: 6px; color: var(--dim); }
+.side h1 { margin-top: 20px; font-size: 32px; line-height: 1.08; font-weight: 700; letter-spacing: -.03em; overflow-wrap: anywhere; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; padding-bottom: .1em; } .side p { margin-top: 6px; color: var(--dim); }
 .songs { padding-top: 48px; } .songs .row { gap: 16px; min-height: 48px; border: 0; border-radius: 8px; contain-intrinsic-height: 48px; } .songs .row.on { background: color-mix(in srgb, var(--ink) 7%, transparent); } .no { flex: none; width: 24px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; } .on .no { color: var(--tint); }
 /* Without a sidebar, the covers layout fills the window. The same element becomes a slim bar across the top. */
 .covers { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; } .covers #side { display: flex; flex-direction: row; align-items: center; gap: 28px; min-height: 84px; padding: 32px 140px 0 32px; } .covers #word { flex: none; padding: 0; }

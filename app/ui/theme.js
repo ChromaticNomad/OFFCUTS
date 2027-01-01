@@ -27,13 +27,11 @@ let themeName = 'Sepia', ownHex = '#d8a765';
 // matchHex: the color in use. matchKey: the cover it came from. matchSeen: covers already worked out.
 let matchHex = null, matchKey = '', matchSeen = new Map();
 // Start with the last color so the app does not open in a different one.
-try { matchHex = JSON.parse(localStorage.getItem('match')); } catch {}
+try { matchHex = JSON.parse(localStorage.getItem('match')); } catch {} if (matchHex !== 'none' && !/^#[0-9a-f]{6}$/i.test(matchHex)) matchHex = null;
 // Find the color that best represents a cover.
-function coverColor(img) {
-  // Shrink the picture to 48 by 48, which is enough to judge color and quick to read.
-  const g = new OffscreenCanvas(48, 48).getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, 48, 48);
+function coverColor(d) {
   // Sort the pixels into 24 groups around the color wheel.
-  const d = g.getImageData(0, 0, 48, 48).data, hues = Array.from({ length: 24 }, () => ({ w: 0, c: [0, 0, 0] })); let total = 0;
+  const hues = Array.from({ length: 24 }, () => ({ w: 0, c: [0, 0, 0] })); let total = 0;
   for (let i = 0; i < d.length; i += 4) {
     // s is how colorful the pixel is. Skip near-grays.
     const c = [d[i], d[i + 1], d[i + 2]], M = Math.max(...c), m = Math.min(...c), s = M - m; if (s < 7) continue;
@@ -63,12 +61,17 @@ function matchCover(key, url, color) {
   // Ignore a slow picture if a different cover has taken its place.
   const done = hex => { if (matchKey !== key || matchHex === hex) return; matchHex = hex; try { localStorage.setItem('match', JSON.stringify(hex)); } catch {} if (themeName === 'Match') setTheme('Match'); };
   if (!url) return done(plain); if (matchSeen.has(key)) return done(matchSeen.get(key));
-  const img = new Image(); img.crossOrigin = 'anonymous';
-  img.onload = () => { let hex = 'none'; try { hex = coverColor(img); } catch {} matchSeen.set(key, hex); done(hex); }; img.onerror = () => { done(plain); if (matchKey === key) matchKey = ''; };
-  img.src = url;
+  // 48 by 48 is enough to judge color, and quick to read.
+  pixels(url, 48).then(d => { let hex = 'none'; try { hex = coverColor(d); } catch {} matchSeen.set(key, hex); done(hex); }, () => { done(plain); if (matchKey === key) matchKey = ''; });
+}
+// The colors of a picture, shrunk to a small square. It is shrunk while it is being opened: drawing a whole picture on a canvas
+// makes the browser keep a full-size copy, a few megabytes each time.
+async function pixels(url, size) {
+  const r = await fetch(url); if (!r.ok) throw new Error('no picture'); const small = await createImageBitmap(await r.blob(), { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
+  const g = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true }); g.drawImage(small, 0, 0); small.close(); return g.getImageData(0, 0, size, size).data;
 }
 // Load the saved choice.
-try { themeName = JSON.parse(localStorage.getItem('theme')) || 'Sepia'; ownHex = JSON.parse(localStorage.getItem('own')) || ownHex; } catch {}
+try { themeName = JSON.parse(localStorage.getItem('theme')) || 'Sepia'; const saved = JSON.parse(localStorage.getItem('own')); if (/^#[0-9a-f]{6}$/i.test(saved)) ownHex = saved; } catch {}
 // Apply a theme by name. 'Custom' uses the user's color and 'Match' uses the cover's.
 function setTheme(name) {
   if (!['Custom', 'Match'].includes(name) && !THEMES[name]) name = 'Sepia'; themeName = name;
@@ -127,7 +130,7 @@ for (const n of ['Match', ...Object.keys(THEMES)]) {
       lens.style.cssText = `left:${e.clientX + (e.clientX > innerWidth - 150 ? -134 : 18)}px;top:${e.clientY + (e.clientY > innerHeight - 150 ? -134 : 18)}px;border-color:${hex}`;
     };
     view.onclick = e => box.close(under(e));
-    return new Promise(done => { box.onclose = () => { shot.close(); done(box.returnValue); }; box.showModal(); });
+    return new Promise(done => { box.onclose = () => { shot.close(); view.width = view.height = 0; done(box.returnValue); }; box.showModal(); });
   }
   at('dropper').onclick = async () => {
     const menu = at('colors'); let hex = window.EyeDropper ? await system() : null;

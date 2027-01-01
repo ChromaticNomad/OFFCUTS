@@ -22,6 +22,8 @@ function media(f) {
   const v = el('video', { muted: true, loop: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous', disableRemotePlayback: true, src: urlOf(f) });
   v.ontimeupdate = () => { if (v.currentTime >= LOOP) v.currentTime = 0; }; return v;
 }
+// Let go of a picture or video at once. Otherwise every background ever tried would stay in memory for a long time.
+function drop(m) { if (!m) return; m.onerror = m.onload = null; if (m.pause) m.pause(); m.removeAttribute('src'); m.load?.(); }
 // Play the video, or show the GIF, only while it can be seen.
 function run() {
   const seen = !!file.name && awake && !body.classList.contains('viz'); wall.hidden = !seen;
@@ -29,7 +31,7 @@ function run() {
 }
 // Put the background up, or take it down.
 function hang(f) {
-  file = f?.name ? f : {}; const old = wall.querySelector('video'); if (old) { old.pause(); old.removeAttribute('src'); old.load(); }
+  file = f?.name ? f : {}; drop(wall.firstElementChild);
   wall.replaceChildren(...file.name ? [media(file)] : []); update(); run();
 }
 // 'walled' clears the way for whatever is behind the page, and 'moving' (set by viz.js) means that a visualizer is.
@@ -39,15 +41,18 @@ function update() {
 }
 // Open the file, then work out how dark it has to be for the quiet text to stand out from its brightest areas.
 async function measure(f) {
-  const m = media(f); m.loop = false; m.ontimeupdate = null; const late = new Promise((_, no) => setTimeout(() => no(new Error('slow')), 15000));
-  const ready = (ok, bad) => new Promise((y, n) => { m[ok] = y; m[bad] = () => n(new Error('unreadable')); }), g = new OffscreenCanvas(40, 40).getContext('2d', { willReadFrequently: true }), light = [];
-  const look = () => { g.drawImage(m, 0, 0, 40, 40); const d = g.getImageData(0, 0, 40, 40).data; for (let i = 0; i < d.length; i += 4) light.push((d[i] * .2126 + d[i + 1] * .7152 + d[i + 2] * .0722) / 255); };
-  if (!f.video) { await Promise.race([ready('onload', 'onerror'), late]); look(); }
+  const late = new Promise((_, no) => setTimeout(() => no(new Error('slow')), 15000));
+  const light = [], add = d => { for (let i = 0; i < d.length; i += 4) light.push((d[i] * .2126 + d[i + 1] * .7152 + d[i + 2] * .0722) / 255); };
+  if (!f.video) add(await Promise.race([pixels(urlOf(f), 40), late]));
   else {
-    m.load(); await Promise.race([ready('onloadeddata', 'onerror'), late]); if (!m.videoWidth) throw new Error('no picture'); look();
-    // A video can start on black, so look at two later moments too.
-    for (const k of [.35, .75]) { const end = Math.min(LOOP, m.duration || 0); if (!isFinite(end) || end < .5) break; m.currentTime = end * k; await Promise.race([ready('onseeked', 'onerror'), late]); look(); }
-    m.onerror = null; m.removeAttribute('src'); m.load();
+    const m = media(f); m.loop = false; m.ontimeupdate = null;
+    const ready = ok => Promise.race([new Promise((y, n) => { m[ok] = y; m.onerror = () => n(new Error('unreadable')); }), late]), g = new OffscreenCanvas(40, 40).getContext('2d', { willReadFrequently: true });
+    const look = () => { g.drawImage(m, 0, 0, 40, 40); add(g.getImageData(0, 0, 40, 40).data); };
+    try {
+      m.load(); await ready('onloadeddata'); if (!m.videoWidth) throw new Error('no picture'); look();
+      // A video can start on black, so look at two later moments too.
+      for (const k of [.35, .75]) { const end = Math.min(LOOP, m.duration || 0); if (!isFinite(end) || end < .5) break; m.currentTime = end * k; await ready('onseeked'); look(); }
+    } finally { drop(m); }
   }
   // Compare the brightest tenth with the text, and darken a step at a time until the difference is enough.
   light.sort((a, b) => a - b); const paper = themeName === 'Paper', high = light[Math.floor(light.length * (paper ? .1 : .9))], css = getComputedStyle(root), grey = h => { const c = rgbOf(h); return (c[0] * .2126 + c[1] * .7152 + c[2] * .0722) / 255; };
@@ -102,7 +107,7 @@ function fill() {
   page.querySelectorAll('[data-layout]').forEach(n => n.setAttribute('aria-pressed', n.dataset.layout === layout)); page.querySelectorAll('[data-behind]').forEach(n => n.setAttribute('aria-pressed', n.dataset.behind === String(!!b.on)));
   page.querySelector('.vrow').hidden = page.querySelector('.vizHelp').hidden = !b.on; page.querySelector('select').value = b.name;
   const has = !!file.name, thumb = page.querySelector('.thumb'); page.querySelector('.pickBack').textContent = has ? 'Change' : 'Choose a file'; for (const c of ['.offBack', '.backLevel']) page.querySelector(c).hidden = !has; page.querySelector('.backHelp').hidden = has; thumb.hidden = !has;
-  if (thumb._name !== file.name) { thumb._name = file.name; const m = has ? media(file) : null; if (m && file.video) { m.preload = 'metadata'; m.ontimeupdate = null; } thumb.replaceChildren(...m ? [m] : []); }
+  if (thumb._name !== file.name) { thumb._name = file.name; const m = has ? media(file) : null; if (m && file.video) { m.preload = 'metadata'; m.ontimeupdate = null; } drop(thumb.firstElementChild); thumb.replaceChildren(...m ? [m] : []); }
 }
 // Show the page in the main list. app.js calls this on every redraw, so a page that is already up is left alone.
 function show(box) { if (page && box.firstChild === page) return; build(); box.replaceChildren(page); fill(); lift(); }
