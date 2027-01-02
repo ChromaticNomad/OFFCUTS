@@ -539,7 +539,9 @@ function pick(name, byHand = true) {
   front = name; store.set('scene', name); if (byHand) autoAt = A.t; if (tune.matches(':popover-open')) tune.hidePopover();
   // Only the group in use shows its buttons. The Analyze views keep the controls on screen, because people click in them.
   const s = studying(name); lastOf[s ? 'study' : 'show'] = name; store.set(s ? 'study' : 'show', name); document.body.classList.toggle('study', s); analysis.show(name);
-  document.querySelectorAll('#scenes [data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === name)); paginate(follow ? name : null); $('toStudy').setAttribute('aria-pressed', s); $('toShow').setAttribute('aria-pressed', !s); stir();
+  document.querySelectorAll('#scenes [data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === name)); paginate(follow ? name : null); $('toStudy').setAttribute('aria-pressed', s); $('toShow').setAttribute('aria-pressed', !s);
+  // Auto-change leaves hidden controls hidden. Only the user's own pick brings them up.
+  if (byHand || !document.body.classList.contains('still')) stir();
 }
 /* The list of views is split into pages. A page ends at PER_PAGE buttons, or sooner when the window is too narrow for them.
    New views need no work here: add one to SCENES and a new page, with its arrow, appears when it is needed.

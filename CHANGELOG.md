@@ -6,6 +6,7 @@ Offcuts is in beta, which the b after each version stands for.
 - New visualizer: Wire body, one folded form of fine white lines on black. Kicks push it forward, snares tear strips of it sideways, bass swells it and hats glint on single threads.
 - It follows the whole song. It drifts in quiet parts, and stretches, tears and shows a few red threads at the drop.
 - It keeps its white and red whatever color is chosen. It can move behind the library, and right-clicking it sets how strongly it reacts.
+- Auto-change no longer brings the controls back on screen. They stay hidden until you move the mouse, press a key or pick a visualizer.
 
 ## 2.15.0b
 - Visualizers hear the drums. Kicks, snares and hats are now picked out separately, tuned on breakbeats with a heavy sub underneath, where a long bass note used to be taken for a kick.

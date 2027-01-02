@@ -1,7 +1,7 @@
 {
   "version": "2.16.0",
   "electron": "45.8.2",
-  "sha256": "0f4becbb436d3782225a177b68d1f0cb53b8d0fe1102ba69b670281f3324ae7f",
-  "size": 371940,
+  "sha256": "bebd35d7341ce53c9d2d1ee560cc00c521a70b55006782e84be467456b545be7",
+  "size": 372035,
   "notes": "New visualizer: Wire body, a form of fine white lines that stretches and tears with the drums."
 }
